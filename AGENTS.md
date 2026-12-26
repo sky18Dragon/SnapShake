@@ -35,6 +35,8 @@ Read docs/development/application-workflow.md and the selected Device entry. Bui
 
 - Product scope, architecture, milestones and acceptance criteria: `docs/需求计划.md`. Interaction and develop algorithm: `方案.md`, `prototype.html`. Reply to the user in Chinese.
 - Toolchain: `source tools/idf-env.sh`, then `codecraft lock-project .` after reviewing changes and `codecraft build-project .`. Write build logs outside the workspace; stray files break the source lock.
+- Keep GPIO8 (microSD CS) driven high while the panel uses SPI2; floating, it makes the panel miss commands. Device results go in `docs/真机测试记录.md`.
+- Host tests: `tests/snapshake_core/run.sh` and `tests/bsp_epd/run.sh`. Keep `snapshake_core` free of ESP-IDF headers.
 - Branches: `main` holds released versions, `develop` is the integration branch. Work on `feat/*`, `fix/*`, `chore/*` or `docs/*` cut from `develop` and merge back with `--no-ff` after the build and host tests pass. Conventional Commits. Never push without the user's request.
 - Flashing overwrites the firmware on the Sticky. Ask the user first and confirm the board and port. Never burn eFuses, enable flash encryption or secure boot.
 - `~/Documents/SnapBadge-JS`, `~/Documents/BabyWeek` and `~/.gemini/antigravity/scratch/sticky-dino-game` are read-only references. Record the source commit when code is imported.

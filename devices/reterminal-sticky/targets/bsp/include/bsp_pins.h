@@ -30,6 +30,11 @@
 #define BSP_PIN_EPD_EN     47  /* panel power, active high */
 #define BSP_EPD_SPI_HZ     (20 * 1000 * 1000)
 
+/* ---- Power latch: drive both high at boot, HOLD before LOCK ----
+ * Source: device AGENTS.md and schematic page 6 (PWR_HOLD, PWR_LOCK). */
+#define BSP_PIN_POWER_HOLD 45
+#define BSP_PIN_POWER_LOCK 46
+
 /* ---- Keys (all active low, internal pull-up) ---- */
 #define BSP_PIN_KEY_AI     4
 #define BSP_PIN_KEY_UP     5

@@ -41,7 +41,11 @@ extern "C" {
  * shared bus and existing rail state. Existing SPI2 must match this board's
  * pins and transfer requirements. BSP owns its device/DMA buffer for process
  * lifetime; no shutdown API exists. Readiness establishes transport setup,
- * not image content. Native setup has no hard whole-call deadline. */
+ * not image content. Native setup has no hard whole-call deadline.
+ *
+ * Init also identifies the controller. Some Sticky units carry an SSD2677,
+ * which this driver cannot drive: init then returns ESP_ERR_NOT_SUPPORTED and
+ * every update returns INVALID_STATE, so the panel is never refreshed. */
 esp_err_t bsp_epd_init(void);
 
 /* Show `frame`. `prev` is what the panel currently shows (pass NULL on the
@@ -57,6 +61,16 @@ esp_err_t bsp_epd_init(void);
  * windows, synchronous SPI and native bus waits mean there is no hard total
  * deadline. Keep this work off non-blocking callbacks. */
 esp_err_t bsp_epd_update(const uint8_t *frame, const uint8_t *prev, bool full);
+
+/* Show one frame of a fast animation and leave the panel supply running, so
+ * following steps skip the power cycle. Same context, lifetime and blocking
+ * contract as bsp_epd_update, but `prev` is required and a step never falls
+ * back to a full refresh: it returns INVALID_STATE until a full refresh has
+ * succeeded. Always finish with bsp_epd_sequence_end, also after an error. */
+esp_err_t bsp_epd_sequence_step(const uint8_t *frame, const uint8_t *prev);
+
+/* Turn the panel supply off again. No-op if it is not running. */
+esp_err_t bsp_epd_sequence_end(void);
 
 /* Show BSP_EPD_GRAY4_FRAME_BYTES of caller-owned 2 bpp data. Same context,
  * lifetime, argument/state and blocking contract as mono update. Always a full

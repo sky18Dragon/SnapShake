@@ -119,18 +119,18 @@ const CTRL={ // 名称、最小、最大、步进、显示
   steps:['步数',4,24,1,v=>v+' 步'],ms:['每步耗时',400,950,50,v=>(v/1000).toFixed(2)+' s'],
   band:['过渡带',5,150,5,v=>v+'%'],grain:['颗粒比例',0,100,5,v=>v+'%'],size:['颗粒大小',1,6,1,v=>v+' px'],
   at:['停在第几步',0,12,1,v=>v+' 步']};
-const PRESET={'默认':{steps:12,ms:550,band:55,grain:45,size:1},'柔和':{steps:16,ms:550,band:100,grain:35,size:1},
+const PRESET={'默认':{steps:12,ms:550,band:55,grain:45,size:1},'柔和':{steps:14,ms:550,band:100,grain:35,size:1},
   '推进感强':{steps:12,ms:550,band:20,grain:60,size:1},'粗颗粒':{steps:12,ms:550,band:70,grain:80,size:3},'屏幕较慢':{steps:7,ms:800,band:80,grain:45,size:1}};
-const P={...PRESET['默认'],at:6};
+const P={...PRESET['推进感强'],at:6};
 function developPlan({o,w,h}){const q=dither({o,w,h},2),v=new Float32Array(q.length),hist=new Uint32Array(1001);
   const band=P.band/100,g=P.grain/100,gw=Math.ceil(w/P.size),noise=new Float32Array(gw*Math.ceil(h/P.size));let n=20261226,black=0;
   for(let i=0;i<noise.length;i++){n=Math.imul(n,1664525)+1013904223>>>0;noise[i]=n/4294967296}
   for(let i=0;i<q.length;i++){if(q[i])continue;const x=i%w,y=i/w|0; // 白点始终不动
     const late=(1-g)*Math.min(1,o[i]*1.6)+g*noise[(y/P.size|0)*gw+(x/P.size|0)]; // 暗部先出，再加随机颗粒
     v[i]=((h-1-y)/h+late*band)/(1+band);hist[v[i]*1000|0]++;black++}
-  const edge=t=>{let c=0,k=0;while(k<1000&&(c+=hist[k])<black*t)k++;return k/1000},lo=edge(.004),hi=edge(.996); // 去掉首尾几乎没有像素变化的空步
+  let before=0;const step=Array.from(hist,c=>{const k=Math.min(P.steps,Math.floor((before+c/2)/(black||1)*P.steps)+1);before+=c;return k}); // 每步变黑的点数基本相同
   const at=new Uint8Array(q.length);
-  for(let i=0;i<q.length;i++)if(!q[i])at[i]=Math.max(1,Math.min(P.steps,Math.ceil((v[i]-lo)/Math.max(.001,hi-lo)*P.steps)));
+  for(let i=0;i<q.length;i++)if(!q[i])at[i]=step[v[i]*1000|0];
   return at}
 async function playDevelop(img){const at=developPlan(img);
   for(let k=1;k<=P.steps;k++)for(let m=1;m<=5;m++){showDevelop(img,at,k,m/5);await wait(P.ms/5)}}
