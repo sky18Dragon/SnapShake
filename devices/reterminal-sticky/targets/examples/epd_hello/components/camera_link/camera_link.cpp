@@ -110,6 +110,16 @@ class HotspotGuard {
   Camera &m_Camera;
 };
 
+// The library logs the hotspot name at info level: silence it for this call.
+bool openHotspot(Camera &camera, SnapBadge::WlanCredentials &credentials) {
+  constexpr const char *kLibraryTag = "Ricoh";
+  const esp_log_level_t level = esp_log_level_get(kLibraryTag);
+  esp_log_level_set(kLibraryTag, ESP_LOG_WARN);
+  const SnapBadge::WlanError error = camera.wlan()->enable(credentials);
+  esp_log_level_set(kLibraryTag, level);
+  return error == SnapBadge::WlanError::None;
+}
+
 // Rotation of a photo, or 1. Optional: a failure must not lose the photo.
 int readOrientation(const std::string &name) {
   SnapBadge::GrHttp http;
@@ -224,8 +234,7 @@ camera_link_result_t camera_link_fetch(const char *known, camera_link_photo_t *o
   {
     HotspotGuard guard(*camera);
     SnapBadge::WlanCredentials credentials;
-    if (camera->wlan()->enable(credentials) == SnapBadge::WlanError::None
-        && snapshake::hotspot::join(credentials, std::min(kJoinLimitMs, deadline.left()))) {
+    if (openHotspot(*camera, credentials) && snapshake::hotspot::join(credentials, std::min(kJoinLimitMs, deadline.left()))) {
       joined = nowMs();
       result = download(*camera, known, deadline, out);
     }
