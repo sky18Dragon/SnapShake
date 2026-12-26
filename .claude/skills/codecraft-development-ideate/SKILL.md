@@ -1,0 +1,1 @@
+../../../skills/codecraft-development-ideate/SKILL.md

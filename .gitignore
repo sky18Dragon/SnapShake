@@ -1,1 +1,9 @@
+.codecraft/
+.codegraph/
+__pycache__/
+managed_components/
+build/
+sdkconfig
+sdkconfig.old
 .DS_Store
+.claude/settings.local.json

@@ -1,0 +1,1 @@
+../../../skills/codecraft-development-setup/SKILL.md
