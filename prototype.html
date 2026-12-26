@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SnapShake 摇显 · 交互原型</title>
+<style>
+:root{--ink:#1c1d1b;--mut:#6b6d67;--line:#d5d6d0;--bg:#ecede8;--card:#f8f8f5;--red:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,"PingFang SC","Noto Sans SC",sans-serif}
+main{max-width:1080px;margin:0 auto;padding:28px 20px 48px;display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:36px;align-items:start}
+h1{font-size:22px;line-height:1.3;margin:0 0 4px}
+h2{font-size:15px;margin:22px 0 8px}
+p{margin:0 0 10px}.mut{color:var(--mut)}
+.stage{display:flex;justify-content:center;padding:12px 0}
+.device{background:#fbfbf9;border:1px solid #c4c5bf;border-radius:20px;padding:15px 14px;box-shadow:0 12px 28px -16px #0007;touch-action:none}
+.device canvas{display:block;border-radius:3px;background:#e3e3dc;height:auto}
+.device.p canvas{width:288px}.device.l canvas{width:352px;max-width:78vw}
+.device.shake{animation:sh .16s linear infinite}
+@keyframes sh{0%,100%{transform:translateX(-7px) rotate(-1.6deg)}50%{transform:translateX(7px) rotate(1.6deg)}}
+@media (prefers-reduced-motion:reduce){.device.shake{animation:none;outline:3px solid var(--ink)}}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,label.file{font:inherit;padding:7px 13px;border:1px solid var(--line);background:var(--card);border-radius:7px;color:var(--ink);cursor:pointer}
+button.main{background:var(--ink);color:#fff;border-color:var(--ink);padding:9px 20px}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+label.file input{position:absolute;opacity:0;width:1px;height:1px}
+#log{list-style:none;margin:0;padding:0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+#log li{display:grid;grid-template-columns:62px 112px 1fr;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+#log .t{color:var(--mut)}#log .bad{color:var(--red)}
+.tune{display:grid;grid-template-columns:auto minmax(0,1fr) 72px;gap:8px 14px;align-items:center;margin:12px 0}
+.tune input{width:100%;margin:0;accent-color:var(--ink)}.tune output{text-align:right;font-variant-numeric:tabular-nums}
+#sum{font-variant-numeric:tabular-nums;margin:10px 0 0}
+@media(min-width:801px){main>section:first-child{position:sticky;top:12px}}
+@media(max-width:800px){main{grid-template-columns:minmax(0,1fr);gap:16px}#log li{grid-template-columns:54px 1fr}#log li span:last-child{grid-column:2}}
+</style>
+</head>
+<body>
+<main>
+<section>
+  <div class="stage"><div class="device p" id="dev"><canvas id="epd" width="480" height="800" aria-label="Sticky 屏幕模拟"></canvas></div></div>
+  <div class="row" style="justify-content:center">
+    <button class="main" id="shake">摇一摇</button>
+    <button id="reset">放回旧照片</button>
+  </div>
+</section>
+<section>
+  <h1>SnapShake 摇显 · 交互原型</h1>
+  <p class="mut">屏幕按 480×800、4 级灰阶逐像素模拟。可以点按钮，也可以按住设备左右快速拖动。</p>
+  <div class="row">
+    <select id="scene" aria-label="场景">
+      <option value="warm">蓝牙已连（刚拍完）</option>
+      <option value="cold">深睡唤醒</option>
+      <option value="none">没有新照片</option>
+      <option value="off">相机不在身边</option>
+    </select>
+    <select id="orient" aria-label="照片方向"><option value="p">竖拍照片</option><option value="l">横拍照片</option></select>
+    <select id="fix" aria-label="定影方式"><option value="gray">定影成 4 级灰（闪一下）</option><option value="bw">停在黑白点阵（不闪）</option></select>
+    <select id="speed" aria-label="播放速度"><option value="1">真实速度</option><option value="3">3 倍速</option></select>
+    <label class="file">换成我的照片<input type="file" accept="image/*" id="file"></label>
+  </div>
+  <h2>调显影</h2>
+  <div class="row" id="presets"></div>
+  <div class="tune" id="tune"></div>
+  <div class="row"><button id="replay">只播显影</button><button id="copy">复制参数</button></div>
+  <p class="mut" id="sum" aria-live="polite"></p>
+  <h2>过程</h2>
+  <ul id="log" aria-live="polite"></ul>
+  <h2>计时依据</h2>
+  <p class="mut">蓝牙回连、开热点、入网、下载取自 SnapBadge 的真机记录，全刷 1.65 秒和灰阶刷新 1.22 秒取自 Sticky 的真机日志。冷启动、渲染和显影每步 0.55 秒没有实测，这里用估算值；Sticky 日志里单次局刷是 0.73–0.95 秒。照片只在本页处理，不会上传。</p>
+</section>
+</main>
+<script>
+const $=s=>document.querySelector(s),cv=$('#epd'),cx=cv.getContext('2d',{willReadFrequently:true});
+// 面板四级灰的近似观感（0 黑 → 3 白），真实反射率待实测
+const TONE=[38,104,164,226];
+let userImg=null,busy=false,shown='old';
+
+function scene(w,h,old){ // 程序生成的黑白街景，仅作占位照片
+  const c=new OffscreenCanvas(w,h),g=c.getContext('2d'),R=(n=>()=>(n=(n*16807)%2147483647)/2147483647)(old?77:4242);
+  const vx=w*(old?.36:.58),vy=h*(old?.5:.46),sky=g.createLinearGradient(0,0,0,vy);
+  sky.addColorStop(0,old?'#8a8a8a':'#5e5e5e');sky.addColorStop(1,'#f6f6f6');g.fillStyle=sky;g.fillRect(0,0,w,h);
+  const gr=g.createLinearGradient(0,vy,0,h);gr.addColorStop(0,'#d8d8d8');gr.addColorStop(1,'#2b2b2b');g.fillStyle=gr;g.fillRect(0,vy,w,h);
+  for(const s of[-1,1]){const ex=s<0?0:w;let a=0;
+    while(a<.93){const b=Math.min(.95,a+.13+R()*.1),x0=ex+(vx-ex)*a,x1=ex+(vx-ex)*b,ht=h*(.5+R()*.35);
+      const top=t=>vy-ht*(1-t),bot=t=>vy+(h*1.02-vy)*(1-t)*.62,v=(s<0?28:120)+a*110+R()*22|0;
+      g.fillStyle=`rgb(${v},${v},${v})`;g.beginPath();g.moveTo(x0,top(a));g.lineTo(x1,top(b));g.lineTo(x1,bot(b));g.lineTo(x0,bot(a));g.fill();
+      for(let i=0;i<7;i++)for(let j=0;j<3;j++){const t=a+(b-a)*(.18+j*.28),x=ex+(vx-ex)*t,y=top(t)+(bot(t)-top(t))*(.08+i*.115),k=(1-t);
+        const q=R()>.72?235:Math.max(8,v-34);g.fillStyle=`rgb(${q},${q},${q})`;g.fillRect(x,y,Math.max(1,w*.028*k),Math.max(1,h*.035*k))}
+      a=b}}
+  g.fillStyle='#fff9';g.beginPath();g.moveTo(vx,vy);g.lineTo(w*.5,h);g.lineTo(w*.72,h);g.fill();
+  const px=w*(old?.6:.4),py=h*.86,s=h*(old?.2:.3); // 行人剪影
+  g.fillStyle='#0008';g.beginPath();g.ellipse(px+s*.3,py,s*.5,s*.05,0,0,7);g.fill();g.fillStyle='#0a0a0a';
+  g.beginPath();g.arc(px,py-s*.9,s*.085,0,7);g.fill();g.beginPath();g.moveTo(px-s*.13,py-s*.78);g.lineTo(px+s*.13,py-s*.78);g.lineTo(px+s*.17,py-s*.32);g.lineTo(px+s*.15,py);g.lineTo(px+s*.06,py);g.lineTo(px,py-s*.3);g.lineTo(px-s*.1,py);g.lineTo(px-s*.18,py);g.lineTo(px-s*.15,py-s*.35);g.fill();
+  const d=g.getImageData(0,0,w,h),p=d.data;for(let i=0;i<p.length;i+=4){const n=(R()-.5)*20;p[i]+=n;p[i+1]+=n;p[i+2]+=n}g.putImageData(d,0,0);return c}
+
+function luma(old){ // 相机 view 图：长边 720、短边 480，1:1 不缩放
+  const p=$('#orient').value==='p',w=p?480:720,h=p?720:480;let src=(!old&&userImg)||scene(w,h,old);
+  const c=new OffscreenCanvas(w,h),g=c.getContext('2d',{willReadFrequently:true}),k=Math.max(w/src.width,h/src.height);
+  g.drawImage(src,(w-src.width*k)/2,(h-src.height*k)/2,src.width*k,src.height*k);
+  const d=g.getImageData(0,0,w,h).data,o=new Float32Array(w*h);for(let i=0;i<o.length;i++)o[i]=(.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2])/255;
+  return{o,w,h}}
+
+function dither({o,w,h},levels){ // Floyd–Steinberg
+  const a=new Float32Array(o.length),q=new Uint8Array(o.length),m=levels-1;
+  for(let i=0;i<a.length;i++)a[i]=Math.min(1,Math.max(0,(o[i]-.02)/.94));
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,n=Math.max(0,Math.min(m,Math.round(a[i]*m))),e=a[i]-n/m;q[i]=n*3/m;
+    if(x+1<w)a[i+1]+=e*7/16;if(y+1<h){if(x)a[i+w-1]+=e*3/16;a[i+w]+=e*5/16;if(x+1<w)a[i+w+1]+=e/16}}
+  return q}
+
+function chin(text,right=''){const p=cv.width===480;cx.save();cx.fillStyle=`rgb(${TONE[3]},${TONE[3]},${TONE[3]-6})`;
+  if(p)cx.fillRect(0,720,480,80);else{cx.fillRect(720,0,80,480);cx.translate(720,480);cx.rotate(-Math.PI/2)}
+  const base=p?769:49,W=480;cx.fillStyle=`rgb(${TONE[0]},${TONE[0]},${TONE[0]})`;cx.font='26px "PingFang SC",sans-serif';cx.fillText(text,24,base);
+  cx.font='22px ui-monospace,Menlo,monospace';cx.textAlign='right';cx.fillText(right,W-24,base);cx.restore()}
+
+// 自下而上显影：先算好最终黑白点阵，再给每个黑点排出场步数。
+// 每个像素最多由白变黑一次，对应屏幕局刷时不闪、不留残影。
+const CTRL={ // 名称、最小、最大、步进、显示
+  steps:['步数',4,24,1,v=>v+' 步'],ms:['每步耗时',400,950,50,v=>(v/1000).toFixed(2)+' s'],
+  band:['过渡带',5,150,5,v=>v+'%'],grain:['颗粒比例',0,100,5,v=>v+'%'],size:['颗粒大小',1,6,1,v=>v+' px'],
+  at:['停在第几步',0,12,1,v=>v+' 步']};
+const PRESET={'默认':{steps:12,ms:550,band:55,grain:45,size:1},'柔和':{steps:16,ms:550,band:100,grain:35,size:1},
+  '推进感强':{steps:12,ms:550,band:20,grain:60,size:1},'粗颗粒':{steps:12,ms:550,band:70,grain:80,size:3},'屏幕较慢':{steps:7,ms:800,band:80,grain:45,size:1}};
+const P={...PRESET['默认'],at:6};
+function developPlan({o,w,h}){const q=dither({o,w,h},2),v=new Float32Array(q.length),hist=new Uint32Array(1001);
+  const band=P.band/100,g=P.grain/100,gw=Math.ceil(w/P.size),noise=new Float32Array(gw*Math.ceil(h/P.size));let n=20261226,black=0;
+  for(let i=0;i<noise.length;i++){n=Math.imul(n,1664525)+1013904223>>>0;noise[i]=n/4294967296}
+  for(let i=0;i<q.length;i++){if(q[i])continue;const x=i%w,y=i/w|0; // 白点始终不动
+    const late=(1-g)*Math.min(1,o[i]*1.6)+g*noise[(y/P.size|0)*gw+(x/P.size|0)]; // 暗部先出，再加随机颗粒
+    v[i]=((h-1-y)/h+late*band)/(1+band);hist[v[i]*1000|0]++;black++}
+  const edge=t=>{let c=0,k=0;while(k<1000&&(c+=hist[k])<black*t)k++;return k/1000},lo=edge(.004),hi=edge(.996); // 去掉首尾几乎没有像素变化的空步
+  const at=new Uint8Array(q.length);
+  for(let i=0;i<q.length;i++)if(!q[i])at[i]=Math.max(1,Math.min(P.steps,Math.ceil((v[i]-lo)/Math.max(.001,hi-lo)*P.steps)));
+  return at}
+async function playDevelop(img){const at=developPlan(img);
+  for(let k=1;k<=P.steps;k++)for(let m=1;m<=5;m++){showDevelop(img,at,k,m/5);await wait(P.ms/5)}}
+function showDevelop({w,h},at,k,mix){ // mix：第 k 步的像素由白变黑的进度
+  const d=cx.createImageData(w,h);for(let i=0;i<at.length;i++){const t=!at[i]||at[i]>k?TONE[3]:at[i]<k?TONE[0]:TONE[3]+(TONE[0]-TONE[3])*mix;
+    d.data[i*4]=t;d.data[i*4+1]=t;d.data[i*4+2]=t-6;d.data[i*4+3]=255}cx.putImageData(d,0,0)}
+function show(img,levels){const q=dither(img,levels),d=cx.createImageData(img.w,img.h);
+  for(let i=0;i<q.length;i++){const t=TONE[q[i]];d.data[i*4]=t;d.data[i*4+1]=t;d.data[i*4+2]=t-6;d.data[i*4+3]=255}cx.putImageData(d,0,0)}
+function fit(){const p=$('#orient').value==='p';cv.width=p?480:800;cv.height=p?800:480;$('#dev').className='device '+(p?'p':'l')}
+function old(){fit();show(luma(true),4);chin('12.24','R0001207');shown='old'}
+const wait=ms=>new Promise(r=>setTimeout(r,ms/+$('#speed').value));
+async function flash(n,ms){for(let i=0;i<n;i++){cx.fillStyle=i%2?'#e2e2dc':'#262626';cx.fillRect(0,0,cv.width,cv.height);await wait(ms/n)}}
+function beep(f,ms){try{const a=beep.a||=new AudioContext,o=a.createOscillator(),g=a.createGain();o.type='square';o.frequency.value=f;g.gain.value=.03;o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+ms/1000)}catch{}}
+
+function lock(v){busy=v;for(const e of document.querySelectorAll('button,select,input'))e.disabled=v}
+async function start(){
+  if(busy)return;lock(true);const sc=$('#scene').value;
+  const log=$('#log');log.textContent='';let t=0;
+  const add=(name,txt,bad)=>{const li=document.createElement('li');for(const[c,v]of[['t',(t/1000).toFixed(1)+' s'],['',name],[bad?'bad':'mut',txt]]){const s=document.createElement('span');s.className=c;s.textContent=v;li.append(s)}log.append(li)};
+  const step=async(ms,name,txt)=>{add(name,txt);await wait(ms);t+=ms};
+  if(shown==='tune'||shown==='new'&&sc!=='none')old();
+  $('#dev').classList.add('shake');await step(800,'识别摇晃','连续来回摇约 0.8 秒');$('#dev').classList.remove('shake');
+  beep(1800,60);
+  if(sc==='cold')await step(500,'唤醒','主控冷启动，蜂鸣短响一声');
+  chin('寻找相机…');
+  if(sc!=='warm')await step(sc==='off'?6000:2800,'蓝牙回连','旧照片保留，只更新底边');
+  if(sc==='off'){beep(500,180);chin('没找到相机','12.24');add('结束','旧照片不动，继续休眠',true);return lock(false)}
+  chin('正在取片…');
+  await step(800,'开相机热点','蓝牙写入开关并读取凭据');
+  await step(2300,'加入热点','按信道 1 / 6 / 11 扫描');
+  if(sc==='none'){await step(300,'读取列表','最新一张已在屏上');beep(700,90);chin(shown==='new'?'12.26':'12.24','没有新照片');add('结束','不重刷照片，关闭相机热点',true);return lock(false)}
+  await step(600,'取回照片','view 尺寸，约 56 KB');
+  add('关闭热点','后台进行，不挡显影');
+  const img=luma(false);await wait(300);t+=300;
+  cx.fillStyle=`rgb(${TONE[3]},${TONE[3]},${TONE[3]-6})`;cx.fillRect(0,0,cv.width,cv.height);await step(1650,'清成白片','黑白全刷，旧照片此时才消失');
+  add('显影',`从下往上 ${P.steps} 步，黑白局刷，不闪屏`);chin('12.26','');await playDevelop(img);t+=P.steps*P.ms;
+  if($('#fix').value==='gray'){await step(1000,'等待放稳','静止 1 秒后定影');
+    add('定影','4 级灰全刷，会闪几下');await flash(4,1220);t+=1220;show(img,4)}
+  chin('12.26','R0001208');shown='new';beep(2300,90);
+  add('完成','关屏供电，设备休眠');lock(false)}
+
+// 调参：拖动时停在选定步数，实时重算
+const tune=$('#tune');let cache=null,queued=false;
+const newImg=()=>{const k=$('#orient').value;if(!cache||cache.k!==k||cache.u!==userImg)cache={k,u:userImg,img:luma(false)};return cache.img};
+for(const[k,[name,min,max,step]]of Object.entries(CTRL)){const l=document.createElement('label'),i=document.createElement('input'),o=document.createElement('output');
+  l.textContent=name;l.htmlFor=i.id='c_'+k;Object.assign(i,{type:'range',min,max,step});o.id='o_'+k;o.htmlFor=i.id;tune.append(l,i,o);
+  i.oninput=()=>{const f=P.at/P.steps;P[k]=+i.value;if(k==='steps')P.at=Math.round(f*P.steps);sync();preview()}}
+for(const[name,v]of Object.entries(PRESET)){const b=document.createElement('button');b.textContent=name;b.onclick=()=>{const f=P.at/P.steps;Object.assign(P,v);P.at=Math.round(f*P.steps);sync();preview()};$('#presets').append(b)}
+const text=()=>`步数 ${P.steps}，每步 ${P.ms} ms，过渡带 ${P.band}%，颗粒比例 ${P.grain}%，颗粒大小 ${P.size} px`;
+function sync(){$('#c_at').max=P.steps;for(const k in CTRL){$('#c_'+k).value=P[k];$('#o_'+k).textContent=CTRL[k][4](P[k])}
+  $('#sum').textContent=`显影共 ${(P.steps*P.ms/1000).toFixed(1)} 秒。${text()}`}
+function blank(){fit();cx.fillStyle=`rgb(${TONE[3]},${TONE[3]},${TONE[3]-6})`;cx.fillRect(0,0,cv.width,cv.height);chin('12.26')}
+function preview(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;if(busy)return;const img=newImg();blank();showDevelop(img,developPlan(img),P.at,1);shown='tune'})}
+$('#replay').onclick=async()=>{if(busy)return;lock(true);const img=newImg();blank();await wait(300);await playDevelop(img);shown='tune';P.at=P.steps;sync();lock(false)};
+$('#copy').onclick=async()=>{const b=$('#copy');try{await navigator.clipboard.writeText(text());b.textContent='已复制'}catch{b.textContent='复制失败，请手动选下面的文字'}setTimeout(()=>b.textContent='复制参数',1800)};
+sync();
+
+$('#shake').onclick=start;$('#reset').onclick=()=>{old();$('#log').textContent=''};$('#orient').onchange=()=>{old();$('#log').textContent=''};
+$('#file').onchange=async e=>{const f=e.target.files[0];if(f){userImg=await createImageBitmap(f);const p=userImg.height>userImg.width;$('#orient').value=p?'p':'l';old()}};
+let lx=null,dir=0,turns=[];const dev=$('#dev');
+dev.onpointerdown=e=>{lx=e.clientX;turns=[];dir=0;dev.setPointerCapture(e.pointerId)};
+dev.onpointermove=e=>{if(lx===null||busy)return;const dx=e.clientX-lx;if(Math.abs(dx)<14)return;const d=Math.sign(dx);dev.style.transform=`translateX(${d*6}px)`;if(d!==dir){turns.push(e.timeStamp);turns=turns.filter(x=>e.timeStamp-x<900)}dir=d;lx=e.clientX;if(turns.length>=4){lx=null;dev.style.transform='';start()}};
+dev.onpointerup=dev.onpointercancel=()=>{lx=null;dev.style.transform=''};
+old();
+</script>
+</body>
+</html>
