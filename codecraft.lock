@@ -314,7 +314,7 @@
     "files": {
       "AGENTS.md": "0efe66dfc33926660ad18600e2811218cd17cc293e97069f14a912df4a023af7",
       "LICENSE": "0353a8ae950232a70f0379a4b8a10b661b2f3e3a598e9411332fc0d4f98947fa",
-      "NOTICE": "0b83c64c06b812aa7c8c7470e430b07499c11f40992db89264877718a15d577b",
+      "NOTICE": "fa4590cbc0cfa6ec30d61976225e96da7d26df6ad30052e6bcea3c8fb22405df",
       "devices/reterminal-sticky/AGENTS.md": "9e2ef8410360136b22ab2b699dcd1d1e291db3d29917d31e064a8c3ecbc97863",
       "devices/reterminal-sticky/reference/add-information-page.md": "04ff4491e5244c58788426079206ab1ed20db8d3870b07bb987238e48c4f0b84",
       "devices/reterminal-sticky/reference/button-touch-navigation.md": "11dbdceeed5d2ab73b0543aa5bf4ea9e55a1e564026dc28a41292eb3e30a17eb",
@@ -494,7 +494,7 @@
     "AGENTS.md": "0efe66dfc33926660ad18600e2811218cd17cc293e97069f14a912df4a023af7",
     "LICENSE": "0353a8ae950232a70f0379a4b8a10b661b2f3e3a598e9411332fc0d4f98947fa",
     "LICENSES/MIT-furble.txt": "1a2c7b6a902049bd08835ac38d5a0d79e81e9d8b2ea214a403f2b908a9208373",
-    "NOTICE": "0b83c64c06b812aa7c8c7470e430b07499c11f40992db89264877718a15d577b",
+    "NOTICE": "fa4590cbc0cfa6ec30d61976225e96da7d26df6ad30052e6bcea3c8fb22405df",
     "README.md": "913bb3ec985092233cfaf597fff1e6a773ddd3ab4f42c037eb29730a9b4aa3d6",
     "devices/reterminal-sticky/AGENTS.md": "9e2ef8410360136b22ab2b699dcd1d1e291db3d29917d31e064a8c3ecbc97863",
     "devices/reterminal-sticky/reference/add-information-page.md": "04ff4491e5244c58788426079206ab1ed20db8d3870b07bb987238e48c4f0b84",
@@ -844,7 +844,7 @@
     "version": "ESP-IDF v6.0.2"
   },
   "schema_version": 4,
-  "source_digest": "40d2a57269205aac31534e881046b04af7b4fdc993afa2c792ec16cfffede75f",
+  "source_digest": "9fb00816ccd4d81e2775c1c2fbc80efa7a84b42b7f145a6679e30843c7ec4541",
   "target": "esp-idf/reterminal-sticky",
   "variant": null
 }
