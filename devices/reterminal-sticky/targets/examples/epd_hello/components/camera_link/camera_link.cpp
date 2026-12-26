@@ -18,6 +18,7 @@
 
 #include "hotspot.h"
 #include "newest_photo.h"
+#include "photo_list.h"
 
 using SnapBadge::Camera;
 using SnapBadge::CameraList;
@@ -28,6 +29,7 @@ namespace {
 constexpr const char *TAG = "camera_link";
 constexpr const char *kBleName = "SnapShake";
 constexpr size_t kPreviewMaxBytes = 256 * 1024;  // about 56 KB is usual
+constexpr size_t kListMaxBytes = 1024 * 1024;    // 32 bytes per photo
 constexpr int kDownloadTries = 3;
 constexpr uint32_t kFetchLimitMs = 30000;  // the slowest card write took 14 s
 constexpr uint32_t kJoinLimitMs = 15000;
@@ -126,6 +128,22 @@ bool openHotspot(Camera &camera, SnapBadge::WlanCredentials &credentials) {
   return error == SnapBadge::WlanError::None;
 }
 
+bool readNewest(SnapBadge::CameraPhoto &out) {
+  SnapBadge::GrHttp http;
+  std::string body;
+  int status = 0;
+  if (!http.request("GET", "/v1/photos", "", SnapBadge::GrTransport::kCommandTimeoutMs, status, &body,
+                    kListMaxBytes)) {
+    ESP_LOGW(TAG, "photo list: %s", http.lastError().c_str());
+    return false;
+  }
+  if (!snapshake::newestInList(body, out)) {
+    ESP_LOGW(TAG, "photo list: no JPEG in %u bytes", static_cast<unsigned>(body.size()));
+    return false;
+  }
+  return true;
+}
+
 // Rotation of a photo, or 1. Optional: a failure must not lose the photo.
 int readOrientation(const std::string &name) {
   SnapBadge::GrHttp http;
@@ -152,13 +170,12 @@ camera_link_result_t download(Camera &camera, const std::string &known, const De
   SnapBadge::ISelfieApi &api = *camera.selfieApi();
   SnapBadge::CameraPhoto photo;
   const uint32_t start = nowMs();
-  const snapshake::Newest newest = snapshake::waitForNewest(api, known, deadline.left(), nowMs, sleepMs, photo);
+  const snapshake::Newest newest = snapshake::waitForNewest(readNewest, known, deadline.left(), nowMs, sleepMs, photo);
   ESP_LOGI(TAG, "photo list %lu ms", static_cast<unsigned long>(nowMs() - start));
   switch (newest) {
     case snapshake::Newest::Unchanged:
       return CAMERA_LINK_NO_NEW;
     case snapshake::Newest::Failed:
-      ESP_LOGE(TAG, "photo list: %s", api.lastError().c_str());
       return CAMERA_LINK_FAILED;
     case snapshake::Newest::Found:
       break;

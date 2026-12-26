@@ -1,7 +1,9 @@
-// Host tests for waiting on a new photo, with a scripted camera.
+// Host tests for finding and waiting for a new photo, with a scripted camera.
 #include "newest_photo.h"
+#include "photo_list.h"
 
 #include <cstdio>
+#include <utility>
 #include <vector>
 
 using namespace snapshake;
@@ -15,43 +17,85 @@ int s_failures = 0;
 
 // Each list request takes `cost` ms and answers with the next script entry;
 // the last one repeats. An empty entry is a failed request.
-struct FakeCamera: SnapBadge::ISelfieApi {
+struct FakeCamera {
   std::vector<std::string> script;
-  uint32_t cost = 200;
+  uint32_t cost = 400;
   uint32_t clock = 0;
   size_t reads = 0;
-  std::string error;
 
-  bool latestPhoto(SnapBadge::CameraPhoto &out) override {
+  bool readNewest(SnapBadge::CameraPhoto &out) {
     const std::string &file = script[reads < script.size() ? reads : script.size() - 1];
     reads++;
     clock += cost;
     out = {"100RICOH", file};
     return !file.empty();
   }
-  bool checkCamera() override { return true; }
-  bool readProps(SnapBadge::SelfieProps &) override { return false; }
-  bool setEffect(const std::string &) override { return false; }
-  bool setExposure(const std::string &) override { return false; }
-  bool focus(uint8_t, uint8_t) override { return false; }
-  SnapBadge::SelfieShot shoot(uint8_t, uint8_t, const std::function<bool()> &) override {
-    return SnapBadge::SelfieShot::ShootFailed;
-  }
-  bool downloadPreview(const SnapBadge::CameraPhoto &, uint8_t *, size_t, size_t &) override { return false; }
-  const std::string &lastError() const override { return error; }
 };
 
 Newest run(FakeCamera &camera, const std::string &known, std::string &name) {
   SnapBadge::CameraPhoto photo;
   const Newest result = waitForNewest(
-      camera, known, kLimitMs, [&] { return camera.clock; }, [&](uint32_t ms) { camera.clock += ms; }, photo);
+      [&](SnapBadge::CameraPhoto &out) { return camera.readNewest(out); }, known, kLimitMs, [&] { return camera.clock; }, [&](uint32_t ms) { camera.clock += ms; }, photo);
   name = photoName(photo);
   return result;
+}
+
+using Dirs = std::vector<std::pair<std::string, std::vector<std::string>>>;
+
+// Same layout as the answers of a GR IV.
+std::string listJson(const Dirs &dirs) {
+  std::string json = "{\n    \"errCode\": 200,\n    \"errMsg\": \"OK\",\n    \"dirs\": [";
+  for (size_t d = 0; d < dirs.size(); d++) {
+    json += std::string(d ? "," : "") + "\n        {\n            \"name\": \"" + dirs[d].first
+            + "\",\n            \"files\": [";
+    for (size_t f = 0; f < dirs[d].second.size(); f++) {
+      json += std::string(f ? "," : "") + "\n                \"" + dirs[d].second[f] + "\"";
+    }
+    json += "\n            ]\n        }";
+  }
+  return json + "\n    ]\n}";
+}
+
+std::string newest(const std::string &json) {
+  SnapBadge::CameraPhoto photo;
+  return newestInList(json, photo) ? photoName(photo) : "none";
+}
+
+void testList() {
+  CHECK(newest(listJson({{"100RICOH", {"R0000001.JPG", "R0000003.JPG", "R0000002.JPG"}}})) == "100RICOH/R0000003.JPG");
+  CHECK(newest(listJson({{"100RICOH", {"R0000001.jpg", "R0000002.DNG"}}})) == "100RICOH/R0000001.jpg");
+  // the number restarts in the next folder, whatever the order
+  CHECK(newest(listJson({{"100RICOH", {"R0009999.JPG"}}, {"101RICOH", {"R0000001.JPG"}}})) == "101RICOH/R0000001.JPG");
+  CHECK(newest(listJson({{"101RICOH", {"R0000001.JPG"}}, {"100RICOH", {"R0009999.JPG"}}})) == "101RICOH/R0000001.JPG");
+  CHECK(newest(listJson({{"100RICOH", {"R0000007.JPG"}}, {"101RICOH", {}}})) == "100RICOH/R0000007.JPG");
+  CHECK(newest(listJson({{"100RICOH", {}}})) == "none");
+  CHECK(newest(listJson({})) == "none");
+  CHECK(newest("") == "none");
+  CHECK(newest("{\"dirs\":[{\"files\":[\"R0000001.JPG\"],\"name\":\"100RICOH\"}]}") == "none");
+  CHECK(newest("{\"dirs\":[{\"name\":\"1\\\"0\",\"files\":[\"A.JPG\"]}]}") == "1\\\"0/A.JPG");
+
+  // every way to cut the text off is noticed
+  const std::string json = listJson({{"100RICOH", {"R0000001.JPG", "R0000002.JPG"}}});
+  for (size_t length = 0; length < json.size(); length++) {
+    CHECK(newest(json.substr(0, length)) == "none");
+  }
+  CHECK(newest("\"abc\\") == "none");
+
+  // far beyond the 96 KB of the old parser
+  std::vector<std::string> many;
+  for (int i = 1; i <= 9999; i++) {
+    char name[16];
+    std::snprintf(name, sizeof(name), "R000%04d.JPG", i);
+    many.push_back(name);
+  }
+  const std::string large = listJson({{"100RICOH", many}});
+  CHECK(large.size() > 300 * 1024 && newest(large) == "100RICOH/R0009999.JPG");
 }
 
 }  // namespace
 
 int main() {
+  testList();
   std::string name;
   {
     FakeCamera camera;
@@ -69,7 +113,7 @@ int main() {
     FakeCamera camera;
     camera.script = {"R0000001.JPG"};
     CHECK(run(camera, "100RICOH/R0000001.JPG", name) == Newest::Unchanged);
-    CHECK(camera.reads == static_cast<size_t>(kUnchangedReads));
+    CHECK(camera.clock >= kUnchangedMs && camera.clock <= kUnchangedMs + camera.cost + kRetryMs);
   }
   {  // the first photo ever printed
     FakeCamera camera;
