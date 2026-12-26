@@ -81,6 +81,27 @@ int snap_develop_step(const snap_image_t *img, const uint8_t *plan, int step, ui
 /* Lay four-tone dither output over a white gray4 frame. */
 void snap_render_gray4(const snap_image_t *img, const uint8_t *tones, uint8_t *gray4);
 
+/* Texts for the caption border, drawn by tools/caption_bitmaps.py. */
+typedef enum {
+    SNAP_CAPTION_NONE,  /* empty border */
+    SNAP_CAPTION_FETCHING,
+    SNAP_CAPTION_NO_NEW,
+    SNAP_CAPTION_NOT_FOUND,
+    SNAP_CAPTION_CAMERA_OFF,
+    SNAP_CAPTION_FAILED,
+    SNAP_CAPTION_LOW_BATTERY,
+    SNAP_CAPTION_NOT_PAIRED,
+    SNAP_CAPTION_PAIRING,
+    SNAP_CAPTION_PAIRED,
+    SNAP_CAPTION_PAIR_FAILED,
+    SNAP_CAPTION_COUNT,
+} snap_caption_t;
+
+/* Fill two mono frames for a refresh that redraws the border only. They are
+ * equal over the photo, so its pixels are not driven, and opposite over the
+ * border, so what it showed before does not need to be known. */
+void snap_caption_frames(snap_caption_t caption, uint8_t *frame, uint8_t *prev);
+
 #ifdef __cplusplus
 }
 #endif

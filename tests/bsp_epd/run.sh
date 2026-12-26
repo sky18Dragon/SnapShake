@@ -13,6 +13,6 @@ done
 cc -std=c11 -g -Wall -Wextra -Werror -fsanitize=address,undefined \
     -I "$out" -I "$root/tests/bsp_epd" -I "$bsp/include" \
     "$bsp/src/bsp_epd.c" "$root/tests/bsp_epd/test_epd.c" -o "$out/test_epd"
-for scenario in play forgotten_end timeout deaf ssd2677_id ssd2677_busy; do
+for scenario in play forgotten_end changed timeout deaf ssd2677_id ssd2677_busy; do
     "$out/test_epd" "$scenario"
 done

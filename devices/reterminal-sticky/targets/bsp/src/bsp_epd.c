@@ -375,6 +375,32 @@ static esp_err_t epd_update(const uint8_t *frame, const uint8_t *prev, bool full
     return ESP_OK;
 }
 
+static esp_err_t epd_update_changed(const uint8_t *frame, const uint8_t *prev)
+{
+    if (!s_ready) return ESP_ERR_INVALID_STATE;
+    if (!frame || !prev) return ESP_ERR_INVALID_ARG;
+    esp_err_t err = epd_supply_off();
+    s_full_needed = true;
+    s_partial_prepared = false;
+    if (err == ESP_OK) err = gpio_set_level(BSP_PIN_EPD_EN, 1);
+    if (err == ESP_OK) err = epd_soft_reset();  /* may be the first use since power-up */
+    if (err == ESP_OK) err = ssd1677_setup(false);
+    const uint8_t update_control[] = {0, 0};
+    if (err == ESP_OK) err = epd_cmd(0x21, update_control, sizeof(update_control));
+    if (err == ESP_OK) err = ssd1677_set_window();
+    if (err == ESP_OK) err = epd_frame(0x26, prev);
+    if (err == ESP_OK) err = ssd1677_set_window();
+    if (err == ESP_OK) err = epd_frame(0x24, frame);
+    const int64_t start = esp_timer_get_time();
+    if (err == ESP_OK) err = epd_run_sequence(EPD_SEQ_FAST);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "e-paper partial refresh failed: %s", esp_err_to_name(err));
+        return err;
+    }
+    ESP_LOGI(TAG, "e-paper partial refresh in %d ms", (int)((esp_timer_get_time() - start) / 1000));
+    return ESP_OK;
+}
+
 static esp_err_t epd_sequence_step(const uint8_t *frame, const uint8_t *prev)
 {
     if (!frame || !prev) return ESP_ERR_INVALID_ARG;
@@ -462,6 +488,14 @@ esp_err_t bsp_epd_update(const uint8_t *frame, const uint8_t *prev, bool full)
 {
     if (atomic_flag_test_and_set(&s_busy)) return ESP_ERR_INVALID_STATE;
     esp_err_t ret = epd_update(frame, prev, full);
+    atomic_flag_clear(&s_busy);
+    return ret;
+}
+
+esp_err_t bsp_epd_update_changed(const uint8_t *frame, const uint8_t *prev)
+{
+    if (atomic_flag_test_and_set(&s_busy)) return ESP_ERR_INVALID_STATE;
+    esp_err_t ret = epd_update_changed(frame, prev);
     atomic_flag_clear(&s_busy);
     return ret;
 }
