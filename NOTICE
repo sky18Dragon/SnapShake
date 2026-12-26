@@ -31,6 +31,13 @@ retain their copyright and license declarations.
   devices/xiao-s3-147/targets/bsp/src/bsp_display.c and the AXS5106L touch
   facts in the board's bsp_pins.h.
 
+- SnapBadge-JS, commit cde9421, containing code
+  derived from furble (MIT License, see LICENSES/MIT-furble.txt)
+  Used for: components/camera, components/ricoh and components/geo of
+  devices/reterminal-sticky/targets/examples/epd_hello, imported unchanged
+  except for the removed CLAUDE.md notes, and components/camera_link/hotspot.cpp,
+  adapted from main/services/connection/wifi_station.cpp.
+
 All derived files retain their original copyright headers.
 
 CodeCraft Gadgets Cloud Agent Skills were imported from the user-provided

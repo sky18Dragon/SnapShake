@@ -1,0 +1,5 @@
+## lib/camera dependencies (whitelisted, CLAUDE.md section 1; version as lib/ricoh)
+dependencies:
+  idf:
+    version: ">=6.0,<6.3"
+  h2zero/esp-nimble-cpp: "==2.5.0"
