@@ -13,7 +13,11 @@
     "epd_hello": [
       "devices/reterminal-sticky/targets/examples/epd_hello",
       "devices/reterminal-sticky/targets/bsp/include/bsp_epd.h",
-      "devices/reterminal-sticky/targets/bsp/src/bsp_epd.c"
+      "devices/reterminal-sticky/targets/bsp/src/bsp_epd.c",
+      "devices/reterminal-sticky/targets/bsp/include/bsp_button.h",
+      "devices/reterminal-sticky/targets/bsp/src/bsp_button.c",
+      "devices/reterminal-sticky/targets/bsp/include/bsp_power.h",
+      "devices/reterminal-sticky/targets/bsp/src/bsp_power.c"
     ]
   },
   "examples": [
