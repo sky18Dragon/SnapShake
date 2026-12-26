@@ -19,6 +19,7 @@ static const char *TAG = "bsp_power";
 #define KEY_POLL_MS      20
 #define KEY_DEBOUNCE_MS  60
 #define LINE_RETRY_S     600
+#define LOG_FLUSH_MS     20
 #define WAKE_PINS        (1ULL << BSP_PIN_KEY_AI | 1ULL << BSP_PIN_IMU_INT)
 
 /* Levels to keep in deep sleep; the latch must stay high or power is lost. */
@@ -88,5 +89,6 @@ _Noreturn void bsp_power_sleep(bool on_motion, uint32_t timer_s)
     ESP_ERROR_CHECK(esp_sleep_enable_ext1_wakeup_io(wake_pins, ESP_EXT1_WAKEUP_ANY_LOW));
     if (timer_s) ESP_ERROR_CHECK(esp_sleep_enable_timer_wakeup(timer_s * 1000000ULL));
     ESP_LOGI(TAG, "sleep, shake wake-up %s", wake_pins & 1ULL << BSP_PIN_IMU_INT ? "on" : "off");
+    vTaskDelay(pdMS_TO_TICKS(LOG_FLUSH_MS));
     esp_deep_sleep_start();
 }

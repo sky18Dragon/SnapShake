@@ -43,7 +43,7 @@ typedef enum { EVENT_TIMEOUT, EVENT_SHAKE, EVENT_KEY, EVENT_KEY_LONG, EVENT_NEXT
  * average drain. Kept in deep sleep, cleared by a reset. */
 typedef struct {
     time_t since;
-    int mah;
+    int mah10;
     uint32_t false_wakes;
     bool valid;
 } sleep_record_t;
@@ -87,7 +87,7 @@ static void start_sleep_record(void)
     bsp_gauge_t gauge;
     s_sleep = (sleep_record_t){.since = time(NULL)};
     if (bsp_gauge_read(&gauge) != ESP_OK) return;
-    s_sleep.mah = gauge.remaining_mah;
+    s_sleep.mah10 = gauge.remaining_mah10;
     s_sleep.valid = true;
 }
 
@@ -95,10 +95,11 @@ static void log_battery(void)
 {
     bsp_gauge_t gauge;
     if (bsp_gauge_read(&gauge) != ESP_OK) return;
-    ESP_LOGI(TAG, "battery %d mV, %d mA, %d mAh", gauge.voltage_mv, gauge.current_ma, gauge.remaining_mah);
+    ESP_LOGI(TAG, "battery %d mV, %.1f mA, %.1f of %.1f mAh", gauge.voltage_mv, gauge.current_ma10 / 10.0,
+             gauge.remaining_mah10 / 10.0, gauge.design_mah10 / 10.0);
     if (!s_sleep.valid) return;
-    ESP_LOGI(TAG, "slept %" PRId64 " s, used %d mAh, %" PRIu32 " false wake-ups",
-             (int64_t)(time(NULL) - s_sleep.since), s_sleep.mah - gauge.remaining_mah, s_sleep.false_wakes);
+    ESP_LOGI(TAG, "slept %" PRId64 " s, used %.1f mAh, %" PRIu32 " false wake-ups",
+             (int64_t)(time(NULL) - s_sleep.since), (s_sleep.mah10 - gauge.remaining_mah10) / 10.0, s_sleep.false_wakes);
 }
 
 /* The motion that woke us is already under way; watch whether it goes on. */
