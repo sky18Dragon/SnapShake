@@ -56,6 +56,14 @@ bool snap_image_valid(const snap_image_t *img);
 /* Parse a binary PGM (P5, maxval 255) without copying the pixels. */
 bool snap_pgm_parse(const uint8_t *data, size_t len, snap_image_t *out);
 
+/* Turn a camera image upright and centre it on white, giving a photo of
+ * 480x720 or 720x480 (square images use the portrait one). `orientation` is
+ * the EXIF value; an image that is already upright is not turned again, and
+ * mirrored values count as upright. No scaling: false if the image is larger.
+ * out holds SNAP_PHOTO_PIXELS bytes and must not overlap src. */
+bool snap_fit_photo(const uint8_t *src, int width, int height, int orientation,
+                    uint8_t *out, snap_image_t *img);
+
 /* Floyd-Steinberg to `levels` (2 or 4) tones. out holds SNAP_PHOTO_PIXELS
  * values, 0 = black ... levels - 1 = white. */
 bool snap_dither(const snap_image_t *img, int levels, uint8_t *out, snap_work_t *work);

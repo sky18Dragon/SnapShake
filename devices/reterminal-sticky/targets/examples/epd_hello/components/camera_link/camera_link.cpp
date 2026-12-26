@@ -1,0 +1,248 @@
+#include "camera_link.h"
+
+#include <ArduinoJson.h>
+#include <CameraList.h>
+#include <GrHttp.h>
+#include <NimBLEDevice.h>
+#include <RicohGR4.h>
+#include <esp_heap_caps.h>
+#include <esp_log.h>
+#include <esp_timer.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
+#include <portable/CameraRegistry.h>
+#include <portable/GrApiParse.h>
+
+#include <algorithm>
+#include <cstring>
+
+#include "hotspot.h"
+#include "newest_photo.h"
+
+using SnapBadge::Camera;
+using SnapBadge::CameraList;
+using SnapBadge::RicohGR4;
+
+namespace {
+
+constexpr const char *TAG = "camera_link";
+constexpr const char *kBleName = "SnapShake";
+constexpr size_t kPreviewMaxBytes = 256 * 1024;  // about 56 KB is usual
+constexpr int kDownloadTries = 3;
+constexpr uint32_t kFetchLimitMs = 30000;  // the slowest card write took 14 s
+constexpr uint32_t kJoinLimitMs = 15000;
+
+uint8_t *s_jpeg;
+
+uint32_t nowMs() {
+  return static_cast<uint32_t>(esp_timer_get_time() / 1000);
+}
+
+void sleepMs(uint32_t ms) {
+  vTaskDelay(pdMS_TO_TICKS(ms));
+}
+
+// Bluetooth stack, driver and saved camera. An unreadable list counts as
+// empty, so pairing again repairs it.
+bool begin() {
+  static bool s_loaded = false;
+  if (!SnapBadge::BleCamera::initBle(kBleName)) {
+    return false;
+  }
+  if (!s_loaded) {
+    SnapBadge::CameraRegistry::add(RicohGR4::driver());
+    CameraList::load();
+    s_loaded = true;
+  }
+  return true;
+}
+
+Camera *savedCamera() {
+  const int index = CameraList::current();
+  return index < 0 ? nullptr : CameraList::get(static_cast<size_t>(index));
+}
+
+camera_link_result_t connect(Camera &camera) {
+  if (camera.isConnected() || camera.connect(false)) {
+    return CAMERA_LINK_OK;
+  }
+  ESP_LOGW(TAG, "connect: %s", camera.lastError().c_str());
+  return camera.lastConnectFailure() == Camera::ConnectFailure::PoweredOff ? CAMERA_LINK_OFF
+                                                                           : CAMERA_LINK_NOT_FOUND;
+}
+
+// Time budget of one fetch. A radio or HTTP request under way is not cut
+// short, so a fetch can run over by the timeout of one request.
+class Deadline {
+ public:
+  uint32_t left() const {
+    const uint32_t used = nowMs() - m_Start;
+    return used < kFetchLimitMs ? kFetchLimitMs - used : 0;
+  }
+
+ private:
+  uint32_t m_Start = nowMs();
+};
+
+// Switches the camera hotspot off when it goes out of scope. Create it before
+// asking for the hotspot: a request that seems to fail may still take effect.
+class HotspotGuard {
+ public:
+  explicit HotspotGuard(Camera &camera) : m_Camera(camera) {}
+  HotspotGuard(const HotspotGuard &) = delete;
+  HotspotGuard &operator=(const HotspotGuard &) = delete;
+
+  ~HotspotGuard() {
+    snapshake::hotspot::leave();
+    for (int i = 0; i < kTries; i++) {
+      if (connect(m_Camera) == CAMERA_LINK_OK && m_Camera.wlan()->disable()) {
+        ESP_LOGI(TAG, "camera hotspot off");
+        return;
+      }
+      ESP_LOGW(TAG, "hotspot off: %s", m_Camera.lastError().c_str());
+      m_Camera.disconnect();
+    }
+    ESP_LOGE(TAG, "camera hotspot may still be on");
+  }
+
+ private:
+  static constexpr int kTries = 3;
+  Camera &m_Camera;
+};
+
+// Rotation of a photo, or 1. Optional: a failure must not lose the photo.
+int readOrientation(const std::string &name) {
+  SnapBadge::GrHttp http;
+  std::string body;
+  int status = 0;
+  const std::string path = "/v1/photos/" + SnapBadge::GrApi::encodePath(name) + "/info";
+  if (!http.request("GET", path, "", SnapBadge::GrTransport::kCommandTimeoutMs, status, &body,
+                    SnapBadge::GrTransport::kCommandBodyMaxBytes)) {
+    ESP_LOGW(TAG, "photo info: %s", http.lastError().c_str());
+    return 1;
+  }
+  JsonDocument filter;
+  filter["orientation"] = true;
+  JsonDocument info;
+  if (deserializeJson(info, body, DeserializationOption::Filter(filter))) {
+    ESP_LOGW(TAG, "photo info is not JSON");
+    return 1;
+  }
+  return info["orientation"] | 1;
+}
+
+camera_link_result_t download(Camera &camera, const std::string &known, const Deadline &deadline,
+                              camera_link_photo_t *out) {
+  SnapBadge::ISelfieApi &api = *camera.selfieApi();
+  SnapBadge::CameraPhoto photo;
+  switch (snapshake::waitForNewest(api, known, deadline.left(), nowMs, sleepMs, photo)) {
+    case snapshake::Newest::Unchanged:
+      return CAMERA_LINK_NO_NEW;
+    case snapshake::Newest::Failed:
+      ESP_LOGE(TAG, "photo list: %s", api.lastError().c_str());
+      return CAMERA_LINK_FAILED;
+    case snapshake::Newest::Found:
+      break;
+  }
+  const std::string name = snapshake::photoName(photo);
+  if (name.size() >= sizeof(out->name)) {
+    ESP_LOGE(TAG, "photo name too long");
+    return CAMERA_LINK_FAILED;
+  }
+  for (int i = 0; i < kDownloadTries && deadline.left() > 0; i++) {
+    if (i > 0) {
+      sleepMs(snapshake::kRetryMs);
+    }
+    if (api.downloadPreview(photo, s_jpeg, kPreviewMaxBytes, out->length)) {
+      std::memcpy(out->name, name.c_str(), name.size() + 1);
+      out->jpeg = s_jpeg;
+      out->orientation = readOrientation(name);
+      return CAMERA_LINK_OK;
+    }
+    ESP_LOGW(TAG, "download: %s", api.lastError().c_str());
+  }
+  return CAMERA_LINK_FAILED;
+}
+
+}  // namespace
+
+const char *camera_link_result_name(camera_link_result_t result) {
+  static const char *const NAMES[] = {"ok", "no new photo", "not paired", "camera not found", "camera off", "failed"};
+  return NAMES[result];
+}
+
+bool camera_link_paired(void) {
+  return begin() && savedCamera() != nullptr;
+}
+
+camera_link_result_t camera_link_pair(void) {
+  if (!begin()) {
+    return CAMERA_LINK_FAILED;
+  }
+  if (Camera *old = savedCamera()) {
+    old->disconnect();
+  }
+  const SnapBadge::CameraDriver &driver = RicohGR4::driver();
+  const auto found = driver.discover();  // best first
+  if (found.empty()) {
+    return CAMERA_LINK_NOT_FOUND;
+  }
+  auto camera = driver.pair(found.front());
+  if (camera == nullptr) {
+    return CAMERA_LINK_FAILED;
+  }
+  const int index = CameraList::add(std::move(camera));
+  const bool saved = index >= 0 && CameraList::select(static_cast<size_t>(index));
+  ESP_LOGI(TAG, "paired, %s", saved ? "saved" : "not saved");
+  return saved ? CAMERA_LINK_OK : CAMERA_LINK_FAILED;
+}
+
+camera_link_result_t camera_link_fetch(const char *known, camera_link_photo_t *out) {
+  *out = {};
+  if (s_jpeg == nullptr) {
+    s_jpeg = static_cast<uint8_t *>(heap_caps_malloc(kPreviewMaxBytes, MALLOC_CAP_SPIRAM));
+  }
+  if (s_jpeg == nullptr || !begin()) {
+    return CAMERA_LINK_FAILED;
+  }
+  Camera *camera = savedCamera();
+  if (camera == nullptr) {
+    return CAMERA_LINK_NOT_PAIRED;
+  }
+  const Deadline deadline;
+  const uint32_t start = nowMs();
+  if (const camera_link_result_t result = connect(*camera); result != CAMERA_LINK_OK) {
+    return result;
+  }
+  const uint32_t linked = nowMs();
+  if (const SnapBadge::WlanError ready = camera->wlan()->checkReady(); ready != SnapBadge::WlanError::None) {
+    ESP_LOGW(TAG, "camera not ready (%d)", static_cast<int>(ready));
+    return ready == SnapBadge::WlanError::PoweredOff ? CAMERA_LINK_OFF : CAMERA_LINK_FAILED;
+  }
+  camera_link_result_t result = CAMERA_LINK_FAILED;
+  uint32_t joined = linked, fetched = linked;
+  {
+    HotspotGuard guard(*camera);
+    SnapBadge::WlanCredentials credentials;
+    if (camera->wlan()->enable(credentials) == SnapBadge::WlanError::None
+        && snapshake::hotspot::join(credentials, std::min(kJoinLimitMs, deadline.left()))) {
+      joined = nowMs();
+      result = download(*camera, known, deadline, out);
+    }
+    fetched = nowMs();
+  }
+  ESP_LOGI(TAG, "%s: Bluetooth %lu ms, hotspot %lu ms, photo %lu ms, off %lu ms", camera_link_result_name(result),
+           static_cast<unsigned long>(linked - start), static_cast<unsigned long>(joined - linked),
+           static_cast<unsigned long>(fetched - joined), static_cast<unsigned long>(nowMs() - fetched));
+  return result;
+}
+
+void camera_link_stop(void) {
+  if (!NimBLEDevice::isInitialized()) {
+    return;
+  }
+  if (Camera *camera = savedCamera()) {
+    camera->disconnect();
+  }
+  NimBLEDevice::deinit(false);
+}

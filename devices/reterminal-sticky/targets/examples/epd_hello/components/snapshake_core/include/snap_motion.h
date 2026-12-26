@@ -73,8 +73,6 @@ typedef struct {
  * should pause for SNAP_WAKE_PAUSE_S. */
 bool snap_wake_guard_false(snap_wake_guard_t *g, uint32_t now_s);
 
-#define SNAP_LONG_PRESS_MS  2000
-
 typedef enum { SNAP_PRESS_NONE, SNAP_PRESS_SHORT, SNAP_PRESS_LONG } snap_press_event_t;
 
 typedef struct {
@@ -83,8 +81,8 @@ typedef struct {
     bool reported;  /* long press already reported, ignore the release */
 } snap_press_t;
 
-/* Reports a short press on release and a long press while still held. */
-snap_press_event_t snap_press_update(snap_press_t *p, bool pressed, uint32_t now_ms);
+/* Reports a short press on release and a long press once held for long_ms. */
+snap_press_event_t snap_press_update(snap_press_t *p, bool pressed, uint32_t now_ms, uint32_t long_ms);
 
 #ifdef __cplusplus
 }

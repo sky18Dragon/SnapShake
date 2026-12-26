@@ -1,8 +1,7 @@
-/* SnapShake milestone 2: a shake or a key wakes the device and develops a
- * built-in test photo. Standby lasts 30 s, then the device sleeps deeply.
+/* SnapShake: a shake or the top key fetches the newest photo from the camera
+ * and develops it. After 30 s of standby the device sleeps deeply.
  *
- * Shake or top key: develop. Top key held 2 s: lock or unlock shaking.
- * Down key: next photo. */
+ * Top key held 2 s: lock or unlock shaking. Up and Down held 3 s: pair. */
 #include <inttypes.h>
 #include <time.h>
 
@@ -11,6 +10,7 @@
 #include "bsp_gauge.h"
 #include "bsp_imu.h"
 #include "bsp_power.h"
+#include "camera_link.h"
 #include "codecraft_config.h"
 #include "esp_attr.h"
 #include "esp_check.h"
@@ -19,6 +19,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "nvs.h"
+#include "photo_decode.h"
 #include "show.h"
 #include "snap_motion.h"
 
@@ -29,17 +30,14 @@ static const char *TAG = "snapshake";
 #define REST_TIMEOUT_MS  10000
 #define KEY_SETTLE_MS    100   /* until the button task has a debounced level */
 #define MOVING_RETRY_S   5     /* being carried: arm again soon */
-#define PHOTO_COUNT      2
+#define LOCK_HOLD_MS     2000
+#define PAIR_HOLD_MS     3000
 #define NVS_SPACE        "snapshake"
 #define NVS_LOCK         "lock"
 #define NVS_REPORT       "report"
+#define NVS_PRINTED      "printed"  /* name of the photo on the panel */
 
-extern const uint8_t portrait_start[] asm("_binary_test_portrait_pgm_start");
-extern const uint8_t portrait_end[] asm("_binary_test_portrait_pgm_end");
-extern const uint8_t landscape_start[] asm("_binary_test_landscape_pgm_start");
-extern const uint8_t landscape_end[] asm("_binary_test_landscape_pgm_end");
-
-typedef enum { EVENT_TIMEOUT, EVENT_SHAKE, EVENT_KEY, EVENT_KEY_LONG, EVENT_NEXT } event_t;
+typedef enum { EVENT_TIMEOUT, EVENT_SHAKE, EVENT_KEY, EVENT_LOCK, EVENT_PAIR } event_t;
 
 /* What happened since the last reset. Unplugging USB ends the serial log, so
  * every user wake-up also saves a report to flash for the next reset. */
@@ -55,7 +53,6 @@ static RTC_DATA_ATTR report_t s_report;
 static RTC_DATA_ATTR time_t s_since;
 static RTC_DATA_ATTR int s_start_mah10;
 static RTC_DATA_ATTR snap_wake_guard_t s_guard;
-static RTC_DATA_ATTR uint8_t s_photo;
 
 static uint32_t now_ms(void)
 {
@@ -87,6 +84,7 @@ static _Noreturn void sleep_now(bool locked, uint32_t pause_s)
         }
     }
     if (!on_motion) bsp_imu_stop();
+    camera_link_stop();
     bsp_power_sleep(on_motion, pause_s);
 }
 
@@ -147,8 +145,8 @@ static esp_err_t save(const char *key, const void *data, size_t size)
 
 static void log_report(const char *what, const report_t *r)
 {
-    ESP_LOGI(TAG, "%s: %" PRId64 " s, used %.1f mAh, %" PRIu32 " shakes, %" PRIu32 " false wake-ups, %" PRIu32 " pauses",
-             what, r->elapsed_s, r->used_mah10 / 10.0, r->shakes, r->false_wakes, r->pauses);
+    ESP_LOGI(TAG, "%s: %" PRId64 " s, used %.1f mAh, %" PRIu32 " shakes, %" PRIu32 " false wake-ups, %" PRIu32
+             " pauses", what, r->elapsed_s, r->used_mah10 / 10.0, r->shakes, r->false_wakes, r->pauses);
 }
 
 /* After a reset show the saved report and start a new one, otherwise bring
@@ -192,14 +190,15 @@ static bool toggle_lock(bool locked)
 static event_t wait_event(snap_press_t key, bool locked)
 {
     snap_shake_t shake = {0};
-    snap_press_t down = {0};
+    snap_press_t pair = {0};
     const uint32_t start = now_ms();
-    while (now_ms() - start < STANDBY_MS || key.down) {
+    while (now_ms() - start < STANDBY_MS || key.down || pair.down) {
         const uint32_t now = now_ms();
-        const snap_press_event_t press = snap_press_update(&key, bsp_button_pressed(BSP_BUTTON_AI), now);
+        const bool both = bsp_button_pressed(BSP_BUTTON_UP) && bsp_button_pressed(BSP_BUTTON_DOWN);
+        if (snap_press_update(&pair, both, now, PAIR_HOLD_MS) == SNAP_PRESS_LONG) return EVENT_PAIR;
+        const snap_press_event_t press = snap_press_update(&key, bsp_button_pressed(BSP_BUTTON_AI), now, LOCK_HOLD_MS);
         if (press == SNAP_PRESS_SHORT) return EVENT_KEY;
-        if (press == SNAP_PRESS_LONG) return EVENT_KEY_LONG;
-        if (snap_press_update(&down, bsp_button_pressed(BSP_BUTTON_DOWN), now) == SNAP_PRESS_SHORT) return EVENT_NEXT;
+        if (press == SNAP_PRESS_LONG) return EVENT_LOCK;
         snap_accel_t a;
         if (!locked && read_accel(&a) && snap_shake_update(&shake, a, now)) {
             ESP_LOGI(TAG, "shake, largest swing %.1f g", (double)shake.largest_g);
@@ -223,15 +222,54 @@ static void wait_for_rest(void)
     ESP_LOGI(TAG, "%s after %" PRIu32 " ms", still ? "at rest" : "still moving", now_ms() - start);
 }
 
-static void print_photo(const snap_image_t *photo)
+static void beep_failed(void) { beep(400, 500); }
+
+static void pair_camera(void)
 {
-    esp_err_t err = show_develop(photo);
-    if (err == ESP_OK) {
-        wait_for_rest();
-        err = show_fix();
+    ESP_LOGI(TAG, "pairing, confirm on the camera");
+    beep(2000, 60);
+    beep(2000, 60);
+    const camera_link_result_t result = camera_link_pair();
+    ESP_LOGI(TAG, "pairing: %s", camera_link_result_name(result));
+    if (result != CAMERA_LINK_OK) {
+        beep_failed();
+        return;
     }
+    const camera_link_photo_t none = {0};
+    save(NVS_PRINTED, none.name, sizeof(none.name));  /* print the newest one even if it was shown before */
+    beep(1600, 80);
+    beep(2400, 80);
+}
+
+static esp_err_t develop_photo(const camera_link_photo_t *photo)
+{
+    snap_image_t image;
+    ESP_RETURN_ON_ERROR(photo_decode(photo->jpeg, photo->length, photo->orientation, &image), TAG, "decode");
+    ESP_RETURN_ON_ERROR(show_develop(&image), TAG, "develop");
+    ESP_ERROR_CHECK_WITHOUT_ABORT(save(NVS_PRINTED, photo->name, sizeof(photo->name)));
+    wait_for_rest();
+    return show_fix();
+}
+
+/* The panel keeps the old photo until the new one is decoded. */
+static void print_newest(void)
+{
+    camera_link_photo_t photo;
+    char printed[CAMERA_LINK_NAME_BYTES] = "";
+    if (!load(NVS_PRINTED, printed, sizeof(printed))) printed[0] = '\0';
+    const camera_link_result_t fetched = camera_link_fetch(printed, &photo);
+    if (fetched == CAMERA_LINK_NO_NEW) {
+        beep(600, 120);
+        return;
+    }
+    if (fetched != CAMERA_LINK_OK) {
+        beep_failed();
+        return;
+    }
+    const esp_err_t err = develop_photo(&photo);
     ESP_LOGI(TAG, "print: %s", esp_err_to_name(err));
-    beep(err == ESP_OK ? 2000 : 400, err == ESP_OK ? 60 : 500);
+    if (err == ESP_OK) beep(2000, 60);
+    else beep_failed();
 }
 
 void app_main(void)
@@ -254,15 +292,10 @@ void app_main(void)
     if (wake == BSP_WAKE_MOTION) s_report.shakes++;
     update_report(wake == BSP_WAKE_RESET);
 
-    snap_image_t photos[PHOTO_COUNT];
-    const bool parsed = snap_pgm_parse(portrait_start, portrait_end - portrait_start, &photos[0]) &&
-                        snap_pgm_parse(landscape_start, landscape_end - landscape_start, &photos[1]);
-    ESP_ERROR_CHECK(parsed ? ESP_OK : ESP_ERR_INVALID_SIZE);
-
     bool locked = false;
     if (!load(NVS_LOCK, &locked, sizeof(locked))) locked = false;
     ESP_LOGI(TAG, "standby, shaking %s", locked ? "locked" : "unlocked");
-    if (wake == BSP_WAKE_MOTION) print_photo(&photos[s_photo]);
+    if (wake == BSP_WAKE_MOTION) print_newest();
 
     /* The press that woke the chip began before the button task did. */
     snap_press_t key = {.down = wake == BSP_WAKE_KEY};
@@ -270,23 +303,28 @@ void app_main(void)
     for (;;) {
         const event_t event = wait_event(key, locked);
         key = (snap_press_t){0};
-        static const char *const EVENT_NAMES[] = {"timeout", "shake", "top key", "top key held", "down key"};
+        static const char *const EVENT_NAMES[] = {"timeout", "shake", "top key", "lock", "pair"};
         ESP_LOGI(TAG, "event: %s", EVENT_NAMES[event]);
         s_report.shakes += event == EVENT_SHAKE;
         switch (event) {
         case EVENT_TIMEOUT:
             sleep_now(locked, 0);
-        case EVENT_KEY_LONG:
+        case EVENT_LOCK:
             locked = toggle_lock(locked);
             key = (snap_press_t){.down = true, .reported = true};  /* ignore the release */
             break;
-        case EVENT_NEXT:
-            s_photo = (s_photo + 1) % PHOTO_COUNT;
+        case EVENT_PAIR:
+            pair_camera();
+            break;
+        case EVENT_KEY:
+            if (!camera_link_paired()) {
+                pair_camera();
+                break;
+            }
             /* fall through */
         case EVENT_SHAKE:
-        case EVENT_KEY:
             beep(2000, 60);
-            print_photo(&photos[s_photo]);
+            print_newest();
             break;
         }
     }

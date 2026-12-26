@@ -9,4 +9,4 @@ trap 'rm -rf "$out"' EXIT
 cc -std=c11 -O2 -g -Wall -Wextra -Werror -Wdouble-promotion -fsanitize=address,undefined \
     -I "$app/components/snapshake_core/include" \
     "$app"/components/snapshake_core/src/*.c "$root/tests/snapshake_core/test_core.c" -o "$out/test_core"
-"$out/test_core" "$app/main/photos/test_portrait.pgm" "$app/main/photos/test_landscape.pgm" "$@"
+"$out/test_core" "$root/tests/snapshake_core/photos/test_portrait.pgm" "$root/tests/snapshake_core/photos/test_landscape.pgm" "$@"
