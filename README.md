@@ -17,7 +17,13 @@
 
 ### 里程碑 1 固件
 
-开机自动播放一次：清成白片 → 从下往上显影 → 等 1 秒 → 定影成 4 级灰。照片是程序生成的测试图。
+开机自动播放一次：清成白片 → 从下往上显影 → 等 1 秒 → 定影成 4 级灰。竖拍用一张真实的黑白照片，横拍用程序生成的测试图。
+
+换测试照片（自动转正、缩小、转灰度），然后重新编译：
+
+```bash
+swift tools/photo_to_pgm.swift 照片.jpg devices/reterminal-sticky/targets/examples/epd_hello/main/photos/test_portrait.pgm
+```
 
 | 按键 | 作用 |
 | --- | --- |

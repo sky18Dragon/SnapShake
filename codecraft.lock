@@ -154,7 +154,7 @@
       "devices/reterminal-sticky/targets/examples/epd_hello/main/idf_component.yml": "a1ac7e0cc9e665de3fad35d17619a9285f2f9a93527e7359d3599ef9e16577f4",
       "devices/reterminal-sticky/targets/examples/epd_hello/main/main.c": "63f9e4cae8f6ba565f3f995a89366b29fa28d3cfeb8e0f072675b34105bf4833",
       "devices/reterminal-sticky/targets/examples/epd_hello/main/photos/test_landscape.pgm": "f9d875499ede76c34ca6e9c1ba4d253d6a63a00bc1e4ffc3649859928b75c559",
-      "devices/reterminal-sticky/targets/examples/epd_hello/main/photos/test_portrait.pgm": "179c16bfb095d1b180ff30ac02e8e4831e4b6db7a26cb07c0bf20597ae29b22c",
+      "devices/reterminal-sticky/targets/examples/epd_hello/main/photos/test_portrait.pgm": "63e0187103d648f9b720db8b9addc65f919828331813e3c55e78c1f8d63d4a6f",
       "devices/reterminal-sticky/targets/examples/epd_hello/sdkconfig.defaults": "347a8e9594d47e2f9e63018982ae7f86209f4672d0508f95f5b06ab9faa6280e",
       "devices/reterminal-sticky/targets/target.json": "8629bcc364f40c385d90646c03c6d5b20de099f4621192df1693aa6ef84baf26",
       "docs/development/application-workflow.md": "4d29cd892f2418cb79cc20973aa088d5a1b8d18abbd5d631568b677259f22b1e",
@@ -196,7 +196,7 @@
     "AGENTS.md": "779b3199402fa461f1ce5305ee7d08bd7802251bc87938059e7eda3c282f1389",
     "LICENSE": "0353a8ae950232a70f0379a4b8a10b661b2f3e3a598e9411332fc0d4f98947fa",
     "NOTICE": "edc1401d53b0851cc131a56e25aed2697c014a9609e0e616fdfd39780d4109a0",
-    "README.md": "94a2d693afbe75ffbcc860db21758ea52a883812eda006ea76cd088c978d8e81",
+    "README.md": "aa7d122a4de4b1ab39cca69dfd49a8ae1a2b85dac12f46e7c0409de19aeba741",
     "devices/reterminal-sticky/AGENTS.md": "9e2ef8410360136b22ab2b699dcd1d1e291db3d29917d31e064a8c3ecbc97863",
     "devices/reterminal-sticky/reference/add-information-page.md": "04ff4491e5244c58788426079206ab1ed20db8d3870b07bb987238e48c4f0b84",
     "devices/reterminal-sticky/reference/button-touch-navigation.md": "11dbdceeed5d2ab73b0543aa5bf4ea9e55a1e564026dc28a41292eb3e30a17eb",
@@ -232,12 +232,12 @@
     "devices/reterminal-sticky/targets/examples/epd_hello/main/idf_component.yml": "a1ac7e0cc9e665de3fad35d17619a9285f2f9a93527e7359d3599ef9e16577f4",
     "devices/reterminal-sticky/targets/examples/epd_hello/main/main.c": "63f9e4cae8f6ba565f3f995a89366b29fa28d3cfeb8e0f072675b34105bf4833",
     "devices/reterminal-sticky/targets/examples/epd_hello/main/photos/test_landscape.pgm": "f9d875499ede76c34ca6e9c1ba4d253d6a63a00bc1e4ffc3649859928b75c559",
-    "devices/reterminal-sticky/targets/examples/epd_hello/main/photos/test_portrait.pgm": "179c16bfb095d1b180ff30ac02e8e4831e4b6db7a26cb07c0bf20597ae29b22c",
+    "devices/reterminal-sticky/targets/examples/epd_hello/main/photos/test_portrait.pgm": "63e0187103d648f9b720db8b9addc65f919828331813e3c55e78c1f8d63d4a6f",
     "devices/reterminal-sticky/targets/examples/epd_hello/sdkconfig.defaults": "347a8e9594d47e2f9e63018982ae7f86209f4672d0508f95f5b06ab9faa6280e",
     "devices/reterminal-sticky/targets/target.json": "8629bcc364f40c385d90646c03c6d5b20de099f4621192df1693aa6ef84baf26",
     "docs/development/application-workflow.md": "4d29cd892f2418cb79cc20973aa088d5a1b8d18abbd5d631568b677259f22b1e",
     "docs/development/esp-application-configuration.md": "330bb97c73d22f81527f50a217d564a8d8acaa2cbbe5090c60a6bccb4e9d2187",
-    "docs/真机测试记录.md": "8246be18571b9e3dec14fd66ea490540bb43a8740cf330e1e30dc69bcd076a93",
+    "docs/真机测试记录.md": "408f0bec0df571a0875c9577791062662c7c7b701cd1854a5b0659d16eda81c2",
     "docs/需求计划.md": "13976b331ef1a2324cd8465e401c64743cf75ff89c499585a9714518d302101f",
     "platforms/esp-idf/AGENTS.md": "a58421043252311fbe7bfa095df7ac45245f60dd01813a47a678d9d35b92ca1d",
     "platforms/esp-idf/cmake/bsp.cmake": "c7ddbc204cb3cb0cf57632dbb0488d1bbf3adc0cc9d923b3f71a9ee8c3d9ca68",
@@ -267,6 +267,7 @@
     "tests/snapshake_core/test_core.c": "f211c1f317eb6b27bf4419e3c63ecce04edc0e049c74041de9da6e717277144f",
     "tools/application/resource.json": "0b47a6ff925fdd2130f688fc786aa01d24aa874a16dfdc19d2e22aea795e5cb4",
     "tools/idf-env.sh": "c379d54dfa16dbc81ac2839e0720d711720ed127440a0b4170463c3695d12d2f",
+    "tools/photo_to_pgm.swift": "e5ce86cec824b78bd9cf8596429e6b83f72770050efd985834597b3fa1f3c0d6",
     "方案.md": "7cee4cb7def42de9a82754e9024934fcf8909b7490a8c9fd0ac9f5b284253ecb"
   },
   "origin": {
@@ -436,7 +437,7 @@
     "version": "ESP-IDF v6.0.2"
   },
   "schema_version": 4,
-  "source_digest": "96ad3f1dc6068edc47cc4386f1c79fe69ed2ac9a693f793aab5363529621a6da",
+  "source_digest": "a17576365a27b0c21a5473203a15cab3299cd8d68e546619bb6e397ef9ee0695",
   "target": "esp-idf/reterminal-sticky",
   "variant": null
 }
