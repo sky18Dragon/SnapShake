@@ -25,7 +25,7 @@ bool snap_pgm_parse(const uint8_t *data, size_t len, snap_image_t *out)
     }
     pos++;  /* exactly one whitespace byte precedes the pixels */
     const snap_image_t img = {.luma = data + pos, .width = width, .height = height};
-    if (!snap_image_valid(&img) || len - pos < SNAP_PHOTO_PIXELS) return false;
+    if (!snap_image_valid(&img) || len - pos < (size_t)width * height) return false;
     *out = img;
     return true;
 }

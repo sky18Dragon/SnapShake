@@ -29,7 +29,11 @@
 | 长音一声 | 没有新照片，屏幕不变 |
 | 长音三声 | 失败，旧照片保留 |
 
-取片、配对和失败时，照片下方的白边会显示文字，休眠前自动清掉。电量过低时响长音两声，显示「请充电」，不开无线。
+### 自适应相纸（新版待 Sticky 实测）
+
+横幅把设备逆时针转 90° 看，竖幅和方片竖着看。照片白底居中。定影后在照片下方靠左显示城市、机型、光圈、快门和 ISO。缺项自动收起。城市按本张照片的 GPS 和内置的 95 个城市中心估算，覆盖范围有限。
+
+取片、配对和失败提示借用落款右侧空白，休眠前清除。低电量时响长音两声，保留电池图标，不开无线。首次出片前仍使用旧版提示区。详见[画面渲染](方案.md#画面渲染)。
 
 30 s 没有操作就进入深睡，摇晃或按顶键唤醒。串口会输出唤醒原因、摇晃强度、每步耗时和电量。
 
@@ -69,13 +73,14 @@ tests/camera_link/run.sh
 tests/bsp_epd/run.sh
 ```
 
-依次检查显影算法和照片转正、摇晃识别、查找和等待新照片的规则、屏幕驱动的命令顺序。都不能代替真机测试。
+依次检查显影、去边和排版，摇晃识别，相机取片和元数据解析，屏幕驱动的命令顺序。都不能代替真机测试。相机测试依赖 IDF 构建安装的 ArduinoJson 头文件，也可设置 `ARDUINOJSON_DIR` 指向其 `src` 目录。给 `tests/snapshake_core/run.sh` 传入已有的工程外目录，即可导出 `city_portrait.pgm` 和 `city_landscape.pgm` 等模拟帧。
 
 ## 修改提示文字
 
-文字是预先画好的点阵。改 `tools/caption_bitmaps.py` 里的文字后重新生成，需要 Pillow 和思源黑体（Noto Sans SC Medium）：
+文字是预先画好的点阵。改 `tools/caption_bitmaps.py` 里的文字后重新生成，需要 Pillow 和 Noto Sans SC Regular、Medium。改动城市表时也要重新生成 Regular 字库：
 
 ```bash
+python3 -B tools/print_bitmaps.py NotoSansSC-Regular.otf
 python3 tools/caption_bitmaps.py NotoSansSC-Medium.otf devices/reterminal-sticky/targets/examples/epd_hello/components/snapshake_core/src/snap_caption_data.c
 ```
 

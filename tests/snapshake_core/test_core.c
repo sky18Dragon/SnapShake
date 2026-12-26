@@ -128,7 +128,7 @@ static void test_gray4(const snap_image_t *img, const char *name, const char *di
 static void test_flat_and_invalid(void)
 {
     static uint8_t flat[SNAP_PHOTO_PIXELS];
-    const snap_image_t img = {flat, 480, 720};
+    const snap_image_t img = {flat, 480, 720, 0, 0};
     snap_develop_params_t p = PRESETS[0];
     memset(flat, 255, sizeof(flat));
     CHECK(snap_develop_plan(&img, &p, s_plan, &s_work), "white plan");
@@ -144,7 +144,7 @@ static void test_flat_and_invalid(void)
     p = PRESETS[0];
     p.grain_px = 0;
     CHECK(!snap_develop_plan(&img, &p, s_plan, &s_work), "zero grain accepted");
-    const snap_image_t bad = {flat, 100, 100};
+    const snap_image_t bad = {flat, 721, 480, 0, 0};
     CHECK(!snap_dither(&bad, 2, s_tones, &s_work), "bad size accepted");
 }
 
@@ -159,12 +159,14 @@ static void check_fit(int w, int h, int orientation, int out_w, int out_h, const
     src[(h - 1) * w] = 30;
     src[h * w - 1] = 40;
     snap_image_t img = {0};
-    if (!snap_fit_photo(src, w, h, orientation, out, &img)) {
+    const snap_metadata_t meta = {.orientation = orientation};
+    if (!snap_fit_photo(src, w, h, &meta, out, &img)) {
         CHECK(false, "%dx%d orientation %d rejected", w, h, orientation);
         return;
     }
     CHECK(img.width == out_w && img.height == out_h, "%dx%d orientation %d gave %dx%d", w, h, orientation,
           img.width, img.height);
+    if (img.width != out_w || img.height != out_h) return;
     int left = out_w, right = -1, top = out_h, bottom = -1;
     for (int y = 0; y < out_h; y++) for (int x = 0; x < out_w; x++) {
         if (out[y * out_w + x] == 255) continue;
@@ -184,17 +186,18 @@ static void test_fit(void)
 {
     const uint8_t upright[4] = {10, 20, 40, 30}, half[4] = {40, 30, 10, 20};
     const uint8_t cw[4] = {30, 10, 20, 40}, ccw[4] = {20, 40, 30, 10};
-    check_fit(720, 480, 1, 720, 480, upright);
-    check_fit(720, 480, 3, 720, 480, half);
-    check_fit(720, 480, 6, 480, 720, cw);
-    check_fit(720, 480, 8, 480, 720, ccw);
-    check_fit(480, 720, 6, 480, 720, upright);  /* already upright */
-    check_fit(480, 480, 1, 480, 720, upright);
-    check_fit(640, 480, 8, 480, 720, ccw);
-    check_fit(720, 404, 1, 720, 480, upright);
+    check_fit(720, 480, 1, 624, 416, upright);
+    check_fit(720, 480, 3, 624, 416, half);
+    check_fit(720, 480, 6, 432, 648, cw);
+    check_fit(720, 480, 8, 432, 648, ccw);
+    check_fit(480, 720, 6, 432, 648, upright);  /* already upright */
+    check_fit(480, 480, 1, 432, 432, upright);
+    check_fit(640, 480, 8, 432, 576, ccw);
+    check_fit(720, 404, 1, 720, 404, upright);
     static uint8_t out[SNAP_PHOTO_PIXELS];
     snap_image_t img;
-    CHECK(!snap_fit_photo(out, 1920, 1280, 1, out, &img), "large image accepted");
+    snap_metadata_t meta = {0};
+    CHECK(!snap_fit_photo(out, 1920, 1280, &meta, out, &img), "large image accepted");
 }
 
 /* Writes every caption as <outdir>/caption_NN.pbm to look at. */
@@ -241,6 +244,139 @@ static void test_pgm_errors(const uint8_t *data, size_t len)
     for (size_t i = 0; i < 4; i++) CHECK(!snap_pgm_parse((const uint8_t *)bad[i], strlen(bad[i]), &img), "%zu", i);
 }
 
+
+static uint8_t s_fitted[SNAP_PHOTO_PIXELS];
+static const snap_metadata_t SAMPLE = {
+    .city = "上海", .model = "RICOH GR IV", .exposure = "f/5.6   1/250s   ISO 400"
+};
+
+static void test_print(const snap_image_t *source, const char *name, const char *dir)
+{
+    snap_image_t img;
+    CHECK(snap_fit_photo(source->luma, source->width, source->height, &SAMPLE, s_fitted, &img), "fit");
+    CHECK(snap_develop_plan(&img, PRESETS, s_plan, &s_work), "plan");
+    memset(s_mono, 255, sizeof(s_mono));
+    for (int i = 1; i <= PRESETS[0].steps; i++) snap_develop_step(&img, s_plan, i, s_mono);
+    CHECK(snap_dither(&img, 2, s_tones, &s_work), "mono");
+    const bool wide = img.width > img.height;
+    const int w = wide ? 800 : 480, h = wide ? 480 : 800;
+    int bad = 0;
+    for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
+        const int u = x - img.x, v = y - img.y;
+        const bool dark = u >= 0 && u < img.width && v >= 0 && v < img.height && !s_tones[v * img.width + u];
+        bad += dark != black_at(s_mono, wide ? 479 - y : x, wide ? x : y);
+    }
+    CHECK(!bad, "%d misplaced mono pixels", bad);
+    CHECK(snap_dither(&img, 4, s_tones, &s_work), "gray4");
+    snap_render_gray4(&img, s_tones, s_gray4);
+    snap_render_label(&img, &SAMPLE, s_gray4);
+    const snap_notice_t area = snap_notice_area(&img, &SAMPLE);
+    int rows[3] = {0};
+    FILE *f = NULL;
+    if (dir) {
+        char path[512];
+        snprintf(path, sizeof(path), "%s/city_%s.pgm", dir, name);
+        f = fopen(path, "wb");
+        CHECK(f, "could not open %s", path);
+        if (f) fprintf(f, "P5\n%d %d\n255\n", w, h);
+    }
+    bad = 0;
+    for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
+        const int value = tone_at(s_gray4, wide ? 479 - y : x, wide ? x : y);
+        if (f) fputc(value * 85, f);
+        const int u = x - img.x, v = y - img.y;
+        if (u >= 0 && u < img.width && v >= 0 && v < img.height) bad += value != s_tones[v * img.width + u];
+        else if (value != 3) {
+            bad += u < 0 || u >= img.width || y < area.y - 2 || y >= h - 4;
+            rows[y < area.y + (wide ? 32 : 42) ? 0 : y < area.y + (wide ? 58 : 76) ? 1 : 2]++;
+        }
+    }
+    if (f) fclose(f);
+    CHECK(!bad && rows[0] && rows[1] && rows[2], "%s misplaced pixels %d or missing text", name, bad);
+    for (int c = 0; c < SNAP_CAPTION_COUNT; ++c) {
+        snap_notice_frames(area, c, s_mono, s_before);
+        int changes = 0, ink = 0;
+        for (int y = 0; y < 800; ++y) for (int x = 0; x < 480; ++x) {
+            ink += black_at(s_mono, x, y);
+            if (black_at(s_mono, x, y) == black_at(s_before, x, y)) continue;
+            changes++;
+            bad += tone_at(s_gray4, x, y) != 3;
+        }
+        CHECK(!bad && changes == 184 * 24 && (!!ink == !!c), "notice %d on %s", c, name);
+    }
+}
+
+static void test_aspects(void)
+{
+    static uint8_t src[SNAP_PHOTO_PIXELS];
+    const int orientation[] = {1, 3, 6, 8};
+    const int pads[] = {0, 0, 40, 120, 38};
+    snap_image_t img;
+    for (int a = SNAP_ASPECT_3_2; a <= SNAP_ASPECT_16_9; ++a) {
+        const int dx = a == SNAP_ASPECT_16_9 ? 0 : pads[a], dy = a == SNAP_ASPECT_16_9 ? 38 : 0;
+        memset(src, 6, sizeof(src));
+        for (int i = dy; i < 480 - dy; ++i) memset(src + i * 720 + dx, 180, 720 - 2 * dx);
+        snap_metadata_t m = SAMPLE;
+        m.aspect = a;
+        for (int j = 0; j < 4; ++j) {
+            m.orientation = orientation[j];
+            CHECK(snap_fit_photo(src, 720, 480, &m, s_fitted, &img), "aspect %d", a);
+            const int sw = 720 - 2 * dx, sh = 480 - 2 * dy;
+            const int error = j < 2 ? img.width * sh - img.height * sw : img.width * sw - img.height * sh;
+            CHECK(abs(error) <= 360 && snap_image_valid(&img), "ratio %d rotation %d", a, m.orientation);
+            int bars = 0;
+            for (int i = 0; i < img.width * img.height; ++i) bars += s_fitted[i] != 180;
+            CHECK(!bars, "remaining padding %d", bars);
+            CHECK(img.x * 2 + img.width == (img.width > img.height ? 800 : 480) ||
+                  img.x * 2 + img.width == (img.width > img.height ? 799 : 479), "not centred");
+        }
+        if (!pads[a]) continue;
+        m.orientation = 1;
+        m.aspect = SNAP_ASPECT_UNKNOWN;
+        CHECK(snap_fit_photo(src, 720, 480, &m, s_fitted, &img) && s_fitted[0] == 6, "unknown cropped");
+        m.aspect = a;
+        src[sizeof(src) - 1] = 80;
+        CHECK(snap_fit_photo(src, 720, 480, &m, s_fitted, &img) && s_fitted[0] == 6, "asymmetric cropped");
+        memset(src, 0, sizeof(src));
+        CHECK(snap_fit_photo(src, 720, 480, &m, s_fitted, &img) && img.width == 528, "black scene cropped");
+    }
+    snap_notice_frames((snap_notice_t){.version = 2}, SNAP_CAPTION_FAILED, s_mono, s_before);
+    CHECK(!memcmp(s_mono, s_before, SNAP_MONO_BYTES), "unknown area updated");
+}
+
+
+static void test_optional_fields(void)
+{
+    static uint8_t src[SNAP_PHOTO_PIXELS];
+    memset(src, 140, sizeof(src));
+    for (int mask = 0; mask < 8; ++mask) {
+        snap_metadata_t m = SAMPLE;
+        if (!(mask & 1)) m.city[0] = 0;
+        if (!(mask & 2)) m.model[0] = 0;
+        if (!(mask & 4)) m.exposure[0] = 0;
+        const int lines = !!(mask & 1) + !!(mask & 2) + !!(mask & 4);
+        for (int k = 0; k < 4; ++k) {
+            const int h = k >= 2 ? 404 : 480;
+            m.orientation = k % 2 ? 6 : 1;
+            snap_image_t img;
+            CHECK(snap_fit_photo(src, 720, h, &m, s_fitted, &img), "fields %d", mask);
+            const snap_notice_t area = snap_notice_area(&img, &m);
+            CHECK(area.y >= img.y + img.height, "notice over photo");
+            memset(s_gray4, 255, sizeof(s_gray4));
+            snap_render_label(&img, &m, s_gray4);
+            snap_notice_frames(area, SNAP_CAPTION_PAIRING, s_mono, s_before);
+            int ink = 0, overlap = 0;
+            for (int i = 0; i < SNAP_GRAY4_BYTES; ++i) {
+                ink += s_gray4[i] != 255;
+                const uint8_t diff = s_mono[i / 2] ^ s_before[i / 2];
+                if (diff & (i % 2 ? 15 : 240)) overlap += s_gray4[i] != 255;
+            }
+            CHECK(!overlap && (ink > 0) == (lines > 0), "fields %d, case %d, overlap %d", mask, k, overlap);
+        }
+    }
+    puts("4 ratios x 4 rotations, 8 label combinations x 4 layouts passed");
+}
+
 int main(int argc, char **argv)
 {
     static uint8_t file[2][SNAP_PHOTO_PIXELS + 64];
@@ -255,9 +391,12 @@ int main(int argc, char **argv)
         if (s_failures) return 1;
         for (int p = 0; p < PRESET_COUNT; p++) test_develop(&img, p, NAMES[n], argc > 3 ? argv[3] : NULL);
         test_gray4(&img, NAMES[n], argc > 3 ? argv[3] : NULL);
-    test_fit();
+        test_print(&img, NAMES[n], argc > 3 ? argv[3] : NULL);
         test_pgm_errors(file[n], len);
     }
+    test_fit();
+    test_aspects();
+    test_optional_fields();
     test_captions(argc > 3 ? argv[3] : NULL);
     test_flat_and_invalid();
     puts(s_failures ? "FAILED" : "PASSED");

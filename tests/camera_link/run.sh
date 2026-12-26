@@ -9,3 +9,11 @@ c++ -std=c++20 -g -Wall -Wextra -Werror -fsanitize=address,undefined \
     -I "$components/camera_link" -I "$components/camera" -I "$components/geo" \
     "$root/tests/camera_link/test_newest_photo.cpp" -o "$out/test_newest_photo"
 "$out/test_newest_photo"
+
+# Use the same ArduinoJson headers as the firmware (installed by IDF).
+json="${ARDUINOJSON_DIR:-$components/../managed_components/bblanchon__arduinojson/src}"
+c++ -std=c++20 -g -Wall -Wextra -Werror -fsanitize=address,undefined \
+    -I "$components/camera_link" -I "$components/snapshake_core/include" -I "$components/geo" -I "$json" \
+    "$components/camera_link/photo_info.cpp" "$components/geo/PlaceTable.cpp" \
+    "$root/tests/camera_link/test_photo_info.cpp" -o "$out/test_photo_info"
+"$out/test_photo_info"

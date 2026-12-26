@@ -101,7 +101,7 @@ static esp_err_t draw_caption(void) { return bsp_epd_update_changed(s_buffers.mo
 
 /* ---- Photo ---- */
 
-static esp_err_t prepare(const snap_image_t *photo)
+static esp_err_t prepare(const snap_image_t *photo, const snap_metadata_t *meta)
 {
     const buffers_t *b = &s_buffers;
     const int64_t start = esp_timer_get_time();
@@ -109,6 +109,7 @@ static esp_err_t prepare(const snap_image_t *photo)
                     snap_dither(photo, 4, b->tones, b->work);
     ESP_RETURN_ON_FALSE(ok, ESP_ERR_INVALID_ARG, TAG, "photo rejected");
     snap_render_gray4(photo, b->tones, b->gray4);
+    snap_render_label(photo, meta, b->gray4);
     ESP_LOGI(TAG, "prepared %dx%d in %d ms", photo->width, photo->height, elapsed_ms(start));
     return ESP_OK;
 }
@@ -135,14 +136,14 @@ static esp_err_t develop(const snap_image_t *photo)
     return ESP_OK;
 }
 
-esp_err_t show_develop(const snap_image_t *photo)
+esp_err_t show_develop(const snap_image_t *photo, const snap_metadata_t *meta)
 {
     show_wait();
     ESP_RETURN_ON_FALSE(snap_image_valid(photo), ESP_ERR_INVALID_ARG, TAG, "photo");
     ESP_RETURN_ON_ERROR(ready(), TAG, "not ready");
     memset(s_buffers.mono, 0xFF, SNAP_MONO_BYTES);
     start_refresh(clear_panel);  /* takes about as long as preparing the photo */
-    const esp_err_t prepared = prepare(photo);
+    const esp_err_t prepared = prepare(photo, meta);
     ESP_RETURN_ON_ERROR(finish_refresh(), TAG, "clear to white");
     ESP_RETURN_ON_ERROR(prepared, TAG, "prepare");
     const esp_err_t developed = develop(photo);
@@ -158,11 +159,11 @@ esp_err_t show_fix(void)
     return bsp_epd_update_gray4(s_buffers.gray4);
 }
 
-void show_caption(snap_caption_t caption)
+void show_caption(snap_caption_t caption, snap_notice_t area)
 {
     show_wait();
-    if (ready() != ESP_OK) return;  /* logged there; captions are not essential */
-    snap_caption_frames(caption, s_buffers.mono, s_buffers.previous);
+    if (area.version > 1 || ready() != ESP_OK) return;  /* logged there; captions are not essential */
+    snap_notice_frames(area, caption, s_buffers.mono, s_buffers.previous);
     start_refresh(draw_caption);
 }
 
