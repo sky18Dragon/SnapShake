@@ -197,6 +197,40 @@ static void test_fit(void)
     CHECK(!snap_fit_photo(out, 1920, 1280, 1, out, &img), "large image accepted");
 }
 
+/* Writes every caption as <outdir>/caption_NN.pbm to look at. */
+static void test_captions(const char *dir)
+{
+    static uint8_t frame[SNAP_MONO_BYTES], prev[SNAP_MONO_BYTES];
+    const int row = SNAP_PANEL_W / 8, border = SNAP_PHOTO_LONG * row;
+    for (int c = SNAP_CAPTION_NONE; c <= SNAP_CAPTION_COUNT; c++) {
+        snap_caption_frames((snap_caption_t)c, frame, prev);
+        int ink = 0, outside = 0, wrong = 0, margin = 0;
+        for (int i = 0; i < SNAP_MONO_BYTES; i++) {
+            const int black = 8 - __builtin_popcount(frame[i]);
+            if (i < border) {
+                outside += black;
+                wrong += frame[i] != prev[i];
+            } else {
+                ink += black;
+                wrong += frame[i] != (uint8_t)~prev[i];
+                if (i % row < 3 || i % row >= row - 3 || i < border + 8 * row || i >= SNAP_MONO_BYTES - 8 * row) margin += black;
+            }
+        }
+        const bool text = c > SNAP_CAPTION_NONE && c < SNAP_CAPTION_COUNT;
+        CHECK(outside == 0 && wrong == 0 && margin == 0, "caption %d: %d outside, %d wrong, %d in the margin", c,
+              outside, wrong, margin);
+        CHECK(text ? ink > 500 : ink == 0, "caption %d has %d black pixels", c, ink);
+        if (!dir || !text) continue;
+        char path[512];
+        snprintf(path, sizeof(path), "%s/caption_%02d.pbm", dir, c);
+        FILE *f = fopen(path, "wb");
+        if (!f) continue;
+        fprintf(f, "P4\n%d %d\n", SNAP_PANEL_W, SNAP_PANEL_H - SNAP_PHOTO_LONG);
+        fwrite(prev + border, 1, SNAP_MONO_BYTES - border, f);  /* PBM: 1 = black */
+        fclose(f);
+    }
+}
+
 static void test_pgm_errors(const uint8_t *data, size_t len)
 {
     snap_image_t img;
@@ -224,6 +258,7 @@ int main(int argc, char **argv)
     test_fit();
         test_pgm_errors(file[n], len);
     }
+    test_captions(argc > 3 ? argv[3] : NULL);
     test_flat_and_invalid();
     puts(s_failures ? "FAILED" : "PASSED");
     return s_failures != 0;

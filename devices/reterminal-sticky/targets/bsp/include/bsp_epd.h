@@ -69,6 +69,13 @@ esp_err_t bsp_epd_update(const uint8_t *frame, const uint8_t *prev, bool full);
  * succeeded. Always finish with bsp_epd_sequence_end, also after an error. */
 esp_err_t bsp_epd_sequence_step(const uint8_t *frame, const uint8_t *prev);
 
+/* Fast refresh that drives only the pixels in which `frame` and `prev` differ,
+ * from their `prev` to their `frame` value. All others keep what they show,
+ * also grey tones. Unlike bsp_epd_update it needs no earlier full refresh, and
+ * the next mono update is still a full one. Same context, lifetime and
+ * blocking contract; both frames are required. */
+esp_err_t bsp_epd_update_changed(const uint8_t *frame, const uint8_t *prev);
+
 /* Turn the panel supply off again. No-op if it is not running. */
 esp_err_t bsp_epd_sequence_end(void);
 

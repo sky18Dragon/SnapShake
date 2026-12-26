@@ -38,6 +38,12 @@ retain their copyright and license declarations.
   except for the removed CLAUDE.md notes, and components/camera_link/hotspot.cpp,
   adapted from main/services/connection/wifi_station.cpp.
 
+- Noto Sans SC Medium (SIL Open Font License 1.1, see
+  LICENSES/OFL-1.1-NotoSansSC.txt)
+  https://github.com/notofonts/noto-cjk
+  Used for: the caption bitmaps in components/snapshake_core/src/
+  snap_caption_data.c, drawn by tools/caption_bitmaps.py.
+
 All derived files retain their original copyright headers.
 
 CodeCraft Gadgets Cloud Agent Skills were imported from the user-provided

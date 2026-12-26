@@ -71,6 +71,14 @@ static void run_sequence(void)
         memcpy(P.image, P.ram24, sizeof(P.image));
         P.supply = P.waveform = true;
         break;
+    case 0xFF:
+        CHECK(!P.supply);
+        for (size_t i = 0; i < sizeof(P.image); i++) {
+            const uint8_t driven = P.ram24[i] ^ P.ram26[i];
+            P.image[i] = (uint8_t)((P.image[i] & ~driven) | (P.ram24[i] & driven));
+        }
+        P.waveform = false;  /* supply and clock are off again */
+        break;
     case 0x03: P.supply = false; break;
     case 0xD7: CHECK(!P.supply); break;
     default: CHECK(!"unexpected sequence");
@@ -168,6 +176,37 @@ static void test_forgotten_end(void)
     CHECK(log_is("F7 FC 03 D7 F7 FC 03 F7"));
 }
 
+/* The panel shows an unknown photo from before the reset; only the last rows
+ * are redrawn. */
+static void test_changed(void)
+{
+    static uint8_t shown[BSP_EPD_FRAME_BYTES];
+    const size_t border = 720 * BSP_EPD_ROW_BYTES;
+    for (size_t i = 0; i < sizeof(P.image); i++) P.image[i] = (uint8_t)(i * 37);
+    CHECK(bsp_epd_update_changed(s_frame, s_prev) == ESP_ERR_INVALID_STATE);
+    CHECK(bsp_epd_init() == ESP_OK);
+    CHECK(bsp_epd_update_changed(s_frame, NULL) == ESP_ERR_INVALID_ARG);
+    for (int y = 0; y < BSP_EPD_HEIGHT; y++) {
+        for (int x = 0; x < BSP_EPD_WIDTH; x++) {
+            if (P.image[x * (BSP_EPD_HEIGHT / 8) + y / 8] & (0x80 >> (y & 7)))
+                shown[y * BSP_EPD_ROW_BYTES + x / 8] |= (uint8_t)(0x80 >> (x & 7));
+        }
+    }
+    CHECK(panel_shows(shown));
+    memset(s_frame, 0xFF, sizeof(s_frame));
+    memset(s_prev, 0xFF, sizeof(s_prev));
+    for (size_t i = border; i < sizeof(s_frame); i++) {
+        s_frame[i] = shown[i] = (uint8_t)(i * 11);
+        s_prev[i] = (uint8_t)~s_frame[i];
+    }
+    CHECK(bsp_epd_update_changed(s_frame, s_prev) == ESP_OK && panel_shows(shown));
+    CHECK(next_step(1) == ESP_ERR_INVALID_STATE);  /* the photo is unknown to the controller */
+    start_white();
+    CHECK(next_step(1) == ESP_OK && P.supply);
+    CHECK(bsp_epd_update_changed(s_frame, s_frame) == ESP_OK && !P.supply && panel_shows(s_frame));
+    CHECK(log_is("FF F7 FC 03 FF"));
+}
+
 static void test_timeout(void)
 {
     start_white();
@@ -187,6 +226,7 @@ static void test_deaf(void)
     P.deaf = true;
     CHECK(bsp_epd_update(s_frame, NULL, true) == ESP_ERR_INVALID_RESPONSE);
     CHECK(bsp_epd_update_gray4(s_gray) == ESP_ERR_INVALID_RESPONSE);
+    CHECK(bsp_epd_update_changed(s_frame, s_prev) == ESP_ERR_INVALID_RESPONSE);
     CHECK(P.log_len == 0);
     P.deaf = false;
     start_white();
@@ -208,6 +248,7 @@ int main(int argc, char **argv)
     P.id = 0xFF;
     if (!strcmp(name, "play")) test_play();
     else if (!strcmp(name, "forgotten_end")) test_forgotten_end();
+    else if (!strcmp(name, "changed")) test_changed();
     else if (!strcmp(name, "timeout")) test_timeout();
     else if (!strcmp(name, "deaf")) test_deaf();
     else if (!strcmp(name, "ssd2677_id")) { P.id = 0x07; test_unsupported(); }

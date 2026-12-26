@@ -34,6 +34,7 @@ static const char *TAG = "snapshake";
 #define BEEP_HZ          2000  /* 400 to 600 Hz cannot be heard on this buzzer */
 #define BEEP_GAP_MS      120
 #define PAIR_HOLD_MS     3000
+#define LOW_BATTERY_MV   3500  /* first estimate, not measured under load */
 #define NVS_SPACE        "snapshake"
 #define NVS_LOCK         "lock"
 #define NVS_REPORT       "report"
@@ -51,6 +52,7 @@ typedef struct {
     uint32_t pauses;
 } report_t;
 
+static bool s_caption_shown;
 static RTC_DATA_ATTR report_t s_report;
 static RTC_DATA_ATTR time_t s_since;
 static RTC_DATA_ATTR int s_start_mah10;
@@ -83,6 +85,7 @@ static void beep_times(int count, uint32_t ms)
 static void beep_ok(void) { beep_times(1, 60); }
 static void beep_pairing(void) { beep_times(2, 60); }
 static void beep_no_new(void) { beep_times(1, 600); }
+static void beep_low_battery(void) { beep_times(2, 600); }
 static void beep_failed(void) { beep_times(3, 250); }
 
 /* ---- Sleep ---- */
@@ -101,6 +104,7 @@ static _Noreturn void sleep_now(bool locked, uint32_t pause_s)
     }
     if (!on_motion) bsp_imu_stop();
     camera_link_stop();
+    show_wait();
     bsp_power_sleep(on_motion, pause_s);
 }
 
@@ -238,12 +242,20 @@ static void wait_for_rest(void)
     ESP_LOGI(TAG, "%s after %" PRIu32 " ms", still ? "at rest" : "still moving", now_ms() - start);
 }
 
+static void caption(snap_caption_t text)
+{
+    show_caption(text);
+    s_caption_shown = text != SNAP_CAPTION_NONE;
+}
+
 static void pair_camera(void)
 {
+    caption(SNAP_CAPTION_PAIRING);
     ESP_LOGI(TAG, "pairing, confirm on the camera");
     beep_pairing();
     const camera_link_result_t result = camera_link_pair();
     ESP_LOGI(TAG, "pairing: %s", camera_link_result_name(result));
+    caption(result == CAMERA_LINK_OK ? SNAP_CAPTION_PAIRED : SNAP_CAPTION_PAIR_FAILED);
     if (result != CAMERA_LINK_OK) {
         beep_failed();
         return;
@@ -264,25 +276,51 @@ static esp_err_t develop_photo(const camera_link_photo_t *photo)
     return show_fix();
 }
 
+static void report_failure(camera_link_result_t result)
+{
+    static const snap_caption_t TEXTS[] = {
+        [CAMERA_LINK_NO_NEW] = SNAP_CAPTION_NO_NEW,         [CAMERA_LINK_NOT_PAIRED] = SNAP_CAPTION_NOT_PAIRED,
+        [CAMERA_LINK_NOT_FOUND] = SNAP_CAPTION_NOT_FOUND,   [CAMERA_LINK_OFF] = SNAP_CAPTION_CAMERA_OFF,
+        [CAMERA_LINK_FAILED] = SNAP_CAPTION_FAILED,
+    };
+    caption(TEXTS[result]);
+    if (result == CAMERA_LINK_NO_NEW) beep_no_new();
+    else beep_failed();
+}
+
 /* The panel keeps the old photo until the new one is decoded. */
 static void print_newest(void)
 {
     camera_link_photo_t photo;
     char printed[CAMERA_LINK_NAME_BYTES] = "";
     if (!load(NVS_PRINTED, printed, sizeof(printed))) printed[0] = '\0';
+    caption(SNAP_CAPTION_FETCHING);
     const camera_link_result_t fetched = camera_link_fetch(printed, &photo);
-    if (fetched == CAMERA_LINK_NO_NEW) {
-        beep_no_new();
-        return;
-    }
     if (fetched != CAMERA_LINK_OK) {
-        beep_failed();
+        report_failure(fetched);
         return;
     }
     const esp_err_t err = develop_photo(&photo);
     ESP_LOGI(TAG, "print: %s", esp_err_to_name(err));
-    if (err == ESP_OK) beep_ok();
-    else beep_failed();
+    if (err != ESP_OK) {
+        report_failure(CAMERA_LINK_FAILED);
+        return;
+    }
+    s_caption_shown = false;  /* the print replaced the whole panel */
+    beep_ok();
+}
+
+/* The radio needs far more current than the panel. Charging counts as fine. */
+static bool battery_low(void)
+{
+    bsp_gauge_t gauge;
+    if (bsp_gauge_read(&gauge) != ESP_OK) return false;
+    if (gauge.voltage_mv >= LOW_BATTERY_MV || gauge.current_ma10 > 0) return false;
+    ESP_LOGW(TAG, "battery low: %d mV", gauge.voltage_mv);
+    caption(SNAP_CAPTION_LOW_BATTERY);
+    s_caption_shown = false;  /* keep it on the panel during sleep */
+    beep_low_battery();
+    return true;
 }
 
 void app_main(void)
@@ -308,7 +346,7 @@ void app_main(void)
     bool locked = false;
     if (!load(NVS_LOCK, &locked, sizeof(locked))) locked = false;
     ESP_LOGI(TAG, "standby, shaking %s", locked ? "locked" : "unlocked");
-    if (wake == BSP_WAKE_MOTION) print_newest();
+    if (wake == BSP_WAKE_MOTION && !battery_low()) print_newest();
 
     /* The press that woke the chip began before the button task did. */
     snap_press_t key = {.down = wake == BSP_WAKE_KEY};
@@ -321,21 +359,22 @@ void app_main(void)
         s_report.shakes += event == EVENT_SHAKE;
         switch (event) {
         case EVENT_TIMEOUT:
+            if (s_caption_shown) caption(SNAP_CAPTION_NONE);
             sleep_now(locked, 0);
         case EVENT_LOCK:
             locked = toggle_lock(locked);
             key = (snap_press_t){.down = true, .reported = true};  /* ignore the release */
             break;
         case EVENT_PAIR:
-            pair_camera();
+            if (!battery_low()) pair_camera();
             break;
         case EVENT_KEY:
-            if (!camera_link_paired()) {
+        case EVENT_SHAKE:
+            if (battery_low()) break;
+            if (event == EVENT_KEY && !camera_link_paired()) {
                 pair_camera();
                 break;
             }
-            /* fall through */
-        case EVENT_SHAKE:
             beep_ok();
             print_newest();
             break;
