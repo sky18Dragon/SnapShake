@@ -140,7 +140,7 @@ static void check_press(int held_ms, int want_short, int want_long)
     snap_press_t p = {0};
     int seen[3] = {0};
     for (int t = 0; t < held_ms + 500; t += SAMPLE_MS) {
-        seen[snap_press_update(&p, t >= 100 && t < 100 + held_ms, (uint32_t)t)]++;
+        seen[snap_press_update(&p, t >= 100 && t < 100 + held_ms, (uint32_t)t, 2000)]++;
     }
     CHECK(seen[SNAP_PRESS_SHORT] == want_short && seen[SNAP_PRESS_LONG] == want_long,
           "held %d ms: %d short, %d long", held_ms, seen[SNAP_PRESS_SHORT], seen[SNAP_PRESS_LONG]);

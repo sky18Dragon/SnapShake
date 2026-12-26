@@ -148,6 +148,55 @@ static void test_flat_and_invalid(void)
     CHECK(!snap_dither(&bad, 2, s_tones, &s_work), "bad size accepted");
 }
 
+/* A camera image of w x h whose stored corners are 10, 20 / 30, 40, grey 128
+ * elsewhere. Checks the corners after fitting, clockwise from top left. */
+static void check_fit(int w, int h, int orientation, int out_w, int out_h, const uint8_t want[4])
+{
+    static uint8_t src[SNAP_PHOTO_PIXELS], out[SNAP_PHOTO_PIXELS];
+    memset(src, 128, sizeof(src));
+    src[0] = 10;
+    src[w - 1] = 20;
+    src[(h - 1) * w] = 30;
+    src[h * w - 1] = 40;
+    snap_image_t img = {0};
+    if (!snap_fit_photo(src, w, h, orientation, out, &img)) {
+        CHECK(false, "%dx%d orientation %d rejected", w, h, orientation);
+        return;
+    }
+    CHECK(img.width == out_w && img.height == out_h, "%dx%d orientation %d gave %dx%d", w, h, orientation,
+          img.width, img.height);
+    int left = out_w, right = -1, top = out_h, bottom = -1;
+    for (int y = 0; y < out_h; y++) for (int x = 0; x < out_w; x++) {
+        if (out[y * out_w + x] == 255) continue;
+        if (x < left) left = x;
+        if (x > right) right = x;
+        if (y < top) top = y;
+        if (y > bottom) bottom = y;
+    }
+    CHECK(left == out_w - 1 - right && top == out_h - 1 - bottom, "%dx%d not centred", w, h);
+    const uint8_t got[4] = {out[top * out_w + left], out[top * out_w + right],
+                            out[bottom * out_w + right], out[bottom * out_w + left]};
+    CHECK(memcmp(got, want, 4) == 0, "%dx%d orientation %d corners %d %d %d %d", w, h, orientation,
+          got[0], got[1], got[2], got[3]);
+}
+
+static void test_fit(void)
+{
+    const uint8_t upright[4] = {10, 20, 40, 30}, half[4] = {40, 30, 10, 20};
+    const uint8_t cw[4] = {30, 10, 20, 40}, ccw[4] = {20, 40, 30, 10};
+    check_fit(720, 480, 1, 720, 480, upright);
+    check_fit(720, 480, 3, 720, 480, half);
+    check_fit(720, 480, 6, 480, 720, cw);
+    check_fit(720, 480, 8, 480, 720, ccw);
+    check_fit(480, 720, 6, 480, 720, upright);  /* already upright */
+    check_fit(480, 480, 1, 480, 720, upright);
+    check_fit(640, 480, 8, 480, 720, ccw);
+    check_fit(720, 404, 1, 720, 480, upright);
+    static uint8_t out[SNAP_PHOTO_PIXELS];
+    snap_image_t img;
+    CHECK(!snap_fit_photo(out, 1920, 1280, 1, out, &img), "large image accepted");
+}
+
 static void test_pgm_errors(const uint8_t *data, size_t len)
 {
     snap_image_t img;
@@ -172,6 +221,7 @@ int main(int argc, char **argv)
         if (s_failures) return 1;
         for (int p = 0; p < PRESET_COUNT; p++) test_develop(&img, p, NAMES[n], argc > 3 ? argv[3] : NULL);
         test_gray4(&img, NAMES[n], argc > 3 ? argv[3] : NULL);
+    test_fit();
         test_pgm_errors(file[n], len);
     }
     test_flat_and_invalid();

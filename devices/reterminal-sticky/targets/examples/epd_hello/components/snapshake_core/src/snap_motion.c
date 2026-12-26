@@ -97,11 +97,11 @@ bool snap_wake_guard_false(snap_wake_guard_t *g, uint32_t now_s)
     return true;
 }
 
-snap_press_event_t snap_press_update(snap_press_t *p, bool pressed, uint32_t now_ms)
+snap_press_event_t snap_press_update(snap_press_t *p, bool pressed, uint32_t now_ms, uint32_t long_ms)
 {
     if (pressed && !p->down) {
         *p = (snap_press_t){.since_ms = now_ms, .down = true};
-    } else if (pressed && !p->reported && now_ms - p->since_ms >= SNAP_LONG_PRESS_MS) {
+    } else if (pressed && !p->reported && now_ms - p->since_ms >= long_ms) {
         p->reported = true;
         return SNAP_PRESS_LONG;
     } else if (!pressed && p->down) {

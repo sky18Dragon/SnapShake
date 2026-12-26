@@ -56,3 +56,36 @@ void snap_render_gray4(const snap_image_t *img, const uint8_t *tones, uint8_t *g
         }
     }
 }
+
+enum { TURN_180 = 3, TURN_90_CW = 6, TURN_270_CW = 8 };  /* EXIF orientation */
+
+bool snap_fit_photo(const uint8_t *src, int width, int height, int orientation,
+                    uint8_t *out, snap_image_t *img)
+{
+    if (!src || !out || !img || width <= 0 || height <= 0) return false;
+    const bool sideways = width > height && (orientation == TURN_90_CW || orientation == TURN_270_CW);
+    const int w = sideways ? height : width;
+    const int h = sideways ? width : height;
+    const bool portrait = h >= w;
+    const int frame_w = portrait ? SNAP_PHOTO_SHORT : SNAP_PHOTO_LONG;
+    const int frame_h = portrait ? SNAP_PHOTO_LONG : SNAP_PHOTO_SHORT;
+    if (w > frame_w || h > frame_h) return false;
+
+    memset(out, 0xFF, SNAP_PHOTO_PIXELS);
+    uint8_t *corner = out + (frame_h - h) / 2 * frame_w + (frame_w - w) / 2;
+    for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) {
+            int sx = x, sy = y;
+            if (sideways) {
+                sx = orientation == TURN_90_CW ? y : width - 1 - y;
+                sy = orientation == TURN_90_CW ? height - 1 - x : x;
+            } else if (orientation == TURN_180) {
+                sx = width - 1 - x;
+                sy = height - 1 - y;
+            }
+            corner[y * frame_w + x] = src[sy * width + sx];
+        }
+    }
+    *img = (snap_image_t){.luma = out, .width = frame_w, .height = frame_h};
+    return true;
+}
