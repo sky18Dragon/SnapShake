@@ -46,6 +46,14 @@
 /* Preserved from the imported hardware reference esp32/main/reterminal_sht4x.c. */
 #define BSP_I2C_ADDR_SHT4X 0x44
 #define BSP_I2C1_FREQ_HZ  100000
+#define BSP_I2C_ADDR_IMU   0x6A
+#define BSP_I2C_ADDR_GAUGE 0x55
+/* Active low, shared with the BQ27220 gauge; 10k pull-up R70 (schematic
+ * pages 6 and 9: 6D_INTn, BFG_INT). */
+#define BSP_PIN_IMU_INT    7
+
+/* ---- Buzzer: PWM, transistor driven, pulled down ---- */
+#define BSP_PIN_BUZZER     48
 
 /* ---- GT911 capacitive touch on I2C0 ----
  * Address 0x5D (fallback 0x14); the digitizer counts Y from the bottom. */

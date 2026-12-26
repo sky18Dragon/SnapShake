@@ -18,3 +18,9 @@ CONFIG_SPIRAM_SPEED_80M=y
 # SnapShake: the embedded test photos do not fit the default 1 MB partition.
 CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+
+# SnapShake: start sampling the IMU while the user is still shaking. Measured
+# before: 0.89 s from reset to app_main, 0.43 s of it the PSRAM test.
+CONFIG_SPIRAM_MEMTEST=n
+CONFIG_BOOTLOADER_SKIP_VALIDATE_IN_DEEP_SLEEP=y
+CONFIG_BOOTLOADER_LOG_LEVEL_WARN=y
