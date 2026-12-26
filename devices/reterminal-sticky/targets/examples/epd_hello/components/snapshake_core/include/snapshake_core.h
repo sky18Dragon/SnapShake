@@ -73,10 +73,6 @@ int snap_develop_step(const snap_image_t *img, const uint8_t *plan, int step, ui
 /* Lay four-tone dither output over a white gray4 frame. */
 void snap_render_gray4(const snap_image_t *img, const uint8_t *tones, uint8_t *gray4);
 
-/* Draw `count` small squares in the caption border, to tell presets apart. */
-void snap_mark_mono(uint8_t *mono, int count);
-void snap_mark_gray4(uint8_t *gray4, int count);
-
 #ifdef __cplusplus
 }
 #endif

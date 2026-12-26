@@ -2,12 +2,6 @@
 
 #include <string.h>
 
-/* Caption border marks, in portrait panel coordinates. */
-#define MARK_X    24
-#define MARK_Y    754
-#define MARK_SIZE 12
-#define MARK_STEP 24
-
 bool snap_image_valid(const snap_image_t *img)
 {
     if (!img || !img->luma) return false;
@@ -59,30 +53,6 @@ void snap_render_gray4(const snap_image_t *img, const uint8_t *tones, uint8_t *g
             int px, py;
             photo_to_panel(img, x, y, &px, &py);
             set_tone(gray4, px, py, *tones++);
-        }
-    }
-}
-
-static bool in_mark(int x, int y, int count)
-{
-    const int dx = x - MARK_X, dy = y - MARK_Y;
-    return dx >= 0 && dx < count * MARK_STEP && dx % MARK_STEP < MARK_SIZE && dy >= 0 && dy < MARK_SIZE;
-}
-
-void snap_mark_mono(uint8_t *mono, int count)
-{
-    for (int y = SNAP_PHOTO_LONG; y < SNAP_PANEL_H; y++) {
-        for (int x = 0; x < SNAP_PANEL_W; x++) {
-            if (in_mark(x, y, count)) set_black(mono, x, y);
-        }
-    }
-}
-
-void snap_mark_gray4(uint8_t *gray4, int count)
-{
-    for (int y = SNAP_PHOTO_LONG; y < SNAP_PANEL_H; y++) {
-        for (int x = 0; x < SNAP_PANEL_W; x++) {
-            if (in_mark(x, y, count)) set_tone(gray4, x, y, 0);
         }
     }
 }

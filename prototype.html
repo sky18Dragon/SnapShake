@@ -121,7 +121,7 @@ const CTRL={ // 名称、最小、最大、步进、显示
   at:['停在第几步',0,12,1,v=>v+' 步']};
 const PRESET={'默认':{steps:12,ms:550,band:55,grain:45,size:1},'柔和':{steps:14,ms:550,band:100,grain:35,size:1},
   '推进感强':{steps:12,ms:550,band:20,grain:60,size:1},'粗颗粒':{steps:12,ms:550,band:70,grain:80,size:3},'屏幕较慢':{steps:7,ms:800,band:80,grain:45,size:1}};
-const P={...PRESET['默认'],at:6};
+const P={...PRESET['推进感强'],at:6};
 function developPlan({o,w,h}){const q=dither({o,w,h},2),v=new Float32Array(q.length),hist=new Uint32Array(1001);
   const band=P.band/100,g=P.grain/100,gw=Math.ceil(w/P.size),noise=new Float32Array(gw*Math.ceil(h/P.size));let n=20261226,black=0;
   for(let i=0;i<noise.length;i++){n=Math.imul(n,1664525)+1013904223>>>0;noise[i]=n/4294967296}

@@ -10,7 +10,7 @@ static int s_failures;
     printf("FAIL %s:%d %s: ", __FILE__, __LINE__, #cond); printf(__VA_ARGS__); puts(""); } } while (0)
 
 static const snap_develop_params_t PRESETS[] = {
-    {14, 100, 35, 1}, {12, 55, 45, 1}, {12, 20, 60, 1}, {12, 70, 80, 3}, {7, 80, 45, 1},
+    {12, 20, 60, 1}, {14, 100, 35, 1}, {12, 55, 45, 1}, {12, 70, 80, 3}, {7, 80, 45, 1},
     {1, 0, 0, 1}, {SNAP_STEPS_MAX, 150, 100, 6},
 };
 #define PRESET_COUNT (int)(sizeof(PRESETS) / sizeof(PRESETS[0]))
@@ -71,7 +71,6 @@ static void test_develop(const snap_image_t *img, int preset, const char *name, 
     CHECK(snap_dither(img, 2, s_tones, &s_work), "dither");
     CHECK(snap_develop_plan(img, p, s_plan, &s_work), "plan");
     memset(s_mono, 0xFF, sizeof(s_mono));
-    snap_mark_mono(s_mono, preset + 1);
     int total = 0, smallest = SNAP_PHOTO_PIXELS;
     double last_rise = -1;
     for (int k = 1; k <= p->steps; k++) {
@@ -111,7 +110,6 @@ static void test_gray4(const snap_image_t *img, const char *name, const char *di
     const bool landscape = img->width > img->height;
     CHECK(snap_dither(img, 4, s_tones, &s_work), "dither");
     snap_render_gray4(img, s_tones, s_gray4);
-    snap_mark_gray4(s_gray4, 2);
     long wrong = 0, luma = 0, tone = 0, border_black = 0;
     for (int i = 0; i < SNAP_PHOTO_PIXELS; i++) {
         const int x = i % img->width, y = i / img->width;
@@ -119,9 +117,9 @@ static void test_gray4(const snap_image_t *img, const char *name, const char *di
         luma += img->luma[i];
         tone += s_tones[i] * 85;
     }
-    for (int y = 720; y < 800; y++) for (int x = 0; x < 480; x++) border_black += tone_at(s_gray4, x, y) == 0;
+    for (int y = 720; y < 800; y++) for (int x = 0; x < 480; x++) border_black += tone_at(s_gray4, x, y) != 3;
     CHECK(wrong == 0, "%s: %ld gray pixels misplaced", name, wrong);
-    CHECK(border_black == 2 * 12 * 12, "%s: border marks cover %ld", name, border_black);
+    CHECK(border_black == 0, "%s: border has %ld dark pixels", name, border_black);
     CHECK(labs(luma - tone) / SNAP_PHOTO_PIXELS < 8, "%s: mean tone off by %ld", name,
           labs(luma - tone) / SNAP_PHOTO_PIXELS);
     if (dir) write_gray4(dir, name);
