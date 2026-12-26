@@ -116,7 +116,7 @@
       ]
     },
     "files": {
-      "AGENTS.md": "d3d3a66ca616ae8f5eae8f4f66e15e36e42cef690bbfce75a29deabd98f70f9a",
+      "AGENTS.md": "779b3199402fa461f1ce5305ee7d08bd7802251bc87938059e7eda3c282f1389",
       "LICENSE": "0353a8ae950232a70f0379a4b8a10b661b2f3e3a598e9411332fc0d4f98947fa",
       "NOTICE": "edc1401d53b0851cc131a56e25aed2697c014a9609e0e616fdfd39780d4109a0",
       "devices/reterminal-sticky/AGENTS.md": "9e2ef8410360136b22ab2b699dcd1d1e291db3d29917d31e064a8c3ecbc97863",
@@ -139,7 +139,7 @@
       "devices/reterminal-sticky/targets/bsp/include/bsp_pins.h": "4c65d01203b0bcd5d0800827cb416db55d4a3c516a8f6b3bbe2d9e6581466cfc",
       "devices/reterminal-sticky/targets/bsp/include/bsp_power.h": "0708d84a8d44fc397b656c91c7034e07f85f4b1b31cf11ed26d04fa7bc708b19",
       "devices/reterminal-sticky/targets/bsp/src/bsp_button.c": "0670c6547995a5af80d303eb408214a983f4283bb076e5096f6d3876fcfb053d",
-      "devices/reterminal-sticky/targets/bsp/src/bsp_epd.c": "3381acd51c86638f169e889688e6e65395cedadb7dc97afc8d84cc82e2855d36",
+      "devices/reterminal-sticky/targets/bsp/src/bsp_epd.c": "f900aa40073dde2a7f812acda4b979695b80b558777e9f209cd200f64125cec9",
       "devices/reterminal-sticky/targets/bsp/src/bsp_power.c": "52948af3173e5430b415d1706069824f11ed83abbfdba9103b3f4cfca049facd",
       "devices/reterminal-sticky/targets/examples/epd_hello/CMakeLists.txt": "8d020f8f0f58ca808ce33798f9beb7d5791db64e91ce96fdb5469abfcaa01694",
       "devices/reterminal-sticky/targets/examples/epd_hello/app-config.json": "d3be469f75d1e0bea364f04511cb690690d9962d7fe10bcd16a1bcadd00b89ac",
@@ -193,10 +193,10 @@
     ".claude/skills/codecraft-development-setup/SKILL.md": "72051d3a34e98bd9df2854e01b113a22e8c05d96cba14206e74c811c8c2e33d0",
     ".claude/skills/codecraft-development-validate/SKILL.md": "344cbf62412c7187ab7447e6153725063087f2c2b55200e0c46eed39db00b10f",
     ".gitignore": "ecabbad723293f76c42083ba880a5569068439ec8bf06a70758ce7f9bc960423",
-    "AGENTS.md": "d3d3a66ca616ae8f5eae8f4f66e15e36e42cef690bbfce75a29deabd98f70f9a",
+    "AGENTS.md": "779b3199402fa461f1ce5305ee7d08bd7802251bc87938059e7eda3c282f1389",
     "LICENSE": "0353a8ae950232a70f0379a4b8a10b661b2f3e3a598e9411332fc0d4f98947fa",
     "NOTICE": "edc1401d53b0851cc131a56e25aed2697c014a9609e0e616fdfd39780d4109a0",
-    "README.md": "4da3ff318ee013142792e2ce8844d218a909b38bf8b82eefd6ff00b951c06400",
+    "README.md": "94a2d693afbe75ffbcc860db21758ea52a883812eda006ea76cd088c978d8e81",
     "devices/reterminal-sticky/AGENTS.md": "9e2ef8410360136b22ab2b699dcd1d1e291db3d29917d31e064a8c3ecbc97863",
     "devices/reterminal-sticky/reference/add-information-page.md": "04ff4491e5244c58788426079206ab1ed20db8d3870b07bb987238e48c4f0b84",
     "devices/reterminal-sticky/reference/button-touch-navigation.md": "11dbdceeed5d2ab73b0543aa5bf4ea9e55a1e564026dc28a41292eb3e30a17eb",
@@ -217,7 +217,7 @@
     "devices/reterminal-sticky/targets/bsp/include/bsp_pins.h": "4c65d01203b0bcd5d0800827cb416db55d4a3c516a8f6b3bbe2d9e6581466cfc",
     "devices/reterminal-sticky/targets/bsp/include/bsp_power.h": "0708d84a8d44fc397b656c91c7034e07f85f4b1b31cf11ed26d04fa7bc708b19",
     "devices/reterminal-sticky/targets/bsp/src/bsp_button.c": "0670c6547995a5af80d303eb408214a983f4283bb076e5096f6d3876fcfb053d",
-    "devices/reterminal-sticky/targets/bsp/src/bsp_epd.c": "3381acd51c86638f169e889688e6e65395cedadb7dc97afc8d84cc82e2855d36",
+    "devices/reterminal-sticky/targets/bsp/src/bsp_epd.c": "f900aa40073dde2a7f812acda4b979695b80b558777e9f209cd200f64125cec9",
     "devices/reterminal-sticky/targets/bsp/src/bsp_power.c": "52948af3173e5430b415d1706069824f11ed83abbfdba9103b3f4cfca049facd",
     "devices/reterminal-sticky/targets/examples/epd_hello/CMakeLists.txt": "8d020f8f0f58ca808ce33798f9beb7d5791db64e91ce96fdb5469abfcaa01694",
     "devices/reterminal-sticky/targets/examples/epd_hello/app-config.json": "d3be469f75d1e0bea364f04511cb690690d9962d7fe10bcd16a1bcadd00b89ac",
@@ -237,6 +237,7 @@
     "devices/reterminal-sticky/targets/target.json": "8629bcc364f40c385d90646c03c6d5b20de099f4621192df1693aa6ef84baf26",
     "docs/development/application-workflow.md": "4d29cd892f2418cb79cc20973aa088d5a1b8d18abbd5d631568b677259f22b1e",
     "docs/development/esp-application-configuration.md": "330bb97c73d22f81527f50a217d564a8d8acaa2cbbe5090c60a6bccb4e9d2187",
+    "docs/真机测试记录.md": "e96cd23eeea21e7855eeac6048937e5217ec3530dbdff10617da93b2cffcd461",
     "docs/需求计划.md": "24d1bb0e01da074978e8b4c8e44a4252d497d17cab7d783db1f9b00f848d26c7",
     "platforms/esp-idf/AGENTS.md": "a58421043252311fbe7bfa095df7ac45245f60dd01813a47a678d9d35b92ca1d",
     "platforms/esp-idf/cmake/bsp.cmake": "c7ddbc204cb3cb0cf57632dbb0488d1bbf3adc0cc9d923b3f71a9ee8c3d9ca68",
@@ -259,14 +260,14 @@
     "skills/codecraft-development-ideate/SKILL.md": "4845bd91677fcc4bed0481b522f84ba0ae150335e38f76f0497249050a194ccb",
     "skills/codecraft-development-setup/SKILL.md": "72051d3a34e98bd9df2854e01b113a22e8c05d96cba14206e74c811c8c2e33d0",
     "skills/codecraft-development-validate/SKILL.md": "344cbf62412c7187ab7447e6153725063087f2c2b55200e0c46eed39db00b10f",
-    "tests/bsp_epd/run.sh": "c8d1731e73b36cd7243eb1780f8131e0f14e37cc09413dd4a82886a2e179ed56",
-    "tests/bsp_epd/stubs.h": "89e6ca2a0666b6c1e9f963ef1529f9b3ef1b26ba32b6e4249c55eb9ed4d43260",
-    "tests/bsp_epd/test_epd.c": "92be6da08d5c18fd911f7e0ffc4e79ec1682982a3d5ba55e7c2fe14a4992c497",
+    "tests/bsp_epd/run.sh": "4e64d1cad7688b55ce37a6210cceb68b1e8d3b27f0573f5f17818f00fd4d60d9",
+    "tests/bsp_epd/stubs.h": "e346222aa014e46e10d3e41ba08d2e1a59533c2bd0dc459a72d19269b82c68f8",
+    "tests/bsp_epd/test_epd.c": "53de9864bb2ce67f624f22cf8a736dea58b5f1ef72a1998807b81aaea4e0ca10",
     "tests/snapshake_core/run.sh": "c85e51e36326489393239ff30bf1a001f8d3cb06bc700cfdeeb5885aa5e4ea43",
     "tests/snapshake_core/test_core.c": "f20e29e967c184303da5a956185a5ee8b72c5783f6c8e384305af4ef37e6181e",
     "tools/application/resource.json": "0b47a6ff925fdd2130f688fc786aa01d24aa874a16dfdc19d2e22aea795e5cb4",
     "tools/idf-env.sh": "c379d54dfa16dbc81ac2839e0720d711720ed127440a0b4170463c3695d12d2f",
-    "方案.md": "5e763e206319698263b7003f8508de8c57510af3b0184171903dc5693b143850"
+    "方案.md": "7cee4cb7def42de9a82754e9024934fcf8909b7490a8c9fd0ac9f5b284253ecb"
   },
   "origin": {
     "cli": {
@@ -435,7 +436,7 @@
     "version": "ESP-IDF v6.0.2"
   },
   "schema_version": 4,
-  "source_digest": "b54be3a2d1364a725a3df5446ef0c1a307197be7e4651f16b94d379d86f45cf4",
+  "source_digest": "5cc3c468abdbd9b922c400b6f025298ea58ea5697446cc496ab20bd5cb1d2fa6",
   "target": "esp-idf/reterminal-sticky",
   "variant": null
 }
