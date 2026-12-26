@@ -101,6 +101,7 @@ static void test_develop(const snap_image_t *img, int preset, const char *name, 
     CHECK(wrong == 0, "%s preset %d: %d final pixels differ from the dither", name, preset, wrong);
     CHECK(total == expected, "%s preset %d: %d vs %d", name, preset, total, expected);
     CHECK(smallest > 0, "%s preset %d has an empty step", name, preset);
+    CHECK(preset >= SHIPPED || smallest * p->steps > total * 0.9, "%s preset %d is uneven", name, preset);
     printf("%-9s preset %d: %2d steps, %d black, smallest step %.1f%%\n", name, preset, p->steps, total,
            100.0 * smallest / total);
 }

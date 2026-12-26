@@ -62,7 +62,8 @@ bool snap_dither(const snap_image_t *img, int levels, uint8_t *out, snap_work_t 
 
 /* Fill plan (SNAP_PHOTO_PIXELS) with the step, 1..steps, at which each pixel
  * turns black; 0 means it stays white. A pixel therefore changes at most
- * once, and showing every step yields exactly the two-tone dither. */
+ * once, and showing every step yields exactly the two-tone dither. Steps
+ * hold nearly equal pixel counts, so none looks idle. */
 bool snap_develop_plan(const snap_image_t *img, const snap_develop_params_t *params,
                        uint8_t *plan, snap_work_t *work);
 

@@ -7,9 +7,6 @@
 #define TONE_RANGE  0.94f
 /* Pixels this bright or brighter are all treated as equally late. */
 #define DARKNESS_GAIN 1.6f
-/* Trim the sparse head and tail so no step is close to empty. */
-#define TRIM_HEAD 0.004f
-#define TRIM_TAIL 0.996f
 
 static float clamp01(float v)
 {
@@ -75,12 +72,18 @@ static float appearance(const snap_image_t *img, const snap_develop_params_t *p,
     return (rise + late * band) / (1.0f + band);
 }
 
-static float percentile(const uint32_t *hist, float count)
+/* Turn the histogram into the step for each bin, giving every step about the
+ * same number of pixels whatever the photo looks like. */
+static void split_evenly(uint32_t *hist, uint32_t total, int steps)
 {
-    uint32_t seen = 0;
-    int bin = 0;
-    while (bin < SNAP_HIST_BINS - 1 && (float)(seen += hist[bin]) < count) bin++;
-    return bin / 1000.0f;
+    uint32_t before = 0;
+    for (int bin = 0; bin < SNAP_HIST_BINS; bin++) {
+        const uint32_t count = hist[bin];
+        const float middle = before + count * 0.5f;
+        const int step = total ? (int)(middle / total * steps) + 1 : 1;
+        hist[bin] = (uint32_t)(step > steps ? steps : step);
+        before += count;
+    }
 }
 
 static bool params_valid(const snap_develop_params_t *p)
@@ -102,18 +105,14 @@ bool snap_develop_plan(const snap_image_t *img, const snap_develop_params_t *par
             black++;
         }
     }
-    const float lo = percentile(work->hist, black * TRIM_HEAD);
-    const float hi = percentile(work->hist, black * TRIM_TAIL);
-    const float scale = params->steps / (hi - lo > 0.001f ? hi - lo : 0.001f);
+    split_evenly(work->hist, black, params->steps);
     for (int y = 0, i = 0; y < h; y++) {
         for (int x = 0; x < w; x++, i++) {
             if (plan[i]) {
                 plan[i] = 0;
                 continue;
             }
-            const float pos = (appearance(img, params, x, y) - lo) * scale;
-            const int step = pos <= 0.0f ? 1 : (int)pos + 1;
-            plan[i] = (uint8_t)(step > params->steps ? params->steps : step);
+            plan[i] = (uint8_t)work->hist[(int)(appearance(img, params, x, y) * 1000.0f)];
         }
     }
     return true;
