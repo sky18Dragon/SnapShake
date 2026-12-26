@@ -7,6 +7,7 @@
  */
 #pragma once
 
+#include "snapshake_core.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -30,7 +31,7 @@ typedef struct {
     char name[CAMERA_LINK_NAME_BYTES];  /* folder/file */
     const uint8_t *jpeg;                /* valid until the next fetch */
     size_t length;
-    int orientation;                    /* EXIF value from the camera, 1 if unknown */
+    snap_metadata_t metadata;
 } camera_link_photo_t;
 
 const char *camera_link_result_name(camera_link_result_t result);

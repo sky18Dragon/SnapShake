@@ -40,7 +40,7 @@ done:
     return ret;
 }
 
-esp_err_t photo_decode(const uint8_t *jpeg, size_t length, int orientation, snap_image_t *out)
+esp_err_t photo_decode(const uint8_t *jpeg, size_t length, const snap_metadata_t *meta, snap_image_t *out)
 {
     if (!s_decoded) s_decoded = heap_caps_aligned_alloc(16, DECODED_BYTES, MALLOC_CAP_SPIRAM);
     if (!s_photo) s_photo = heap_caps_malloc(SNAP_PHOTO_PIXELS, MALLOC_CAP_SPIRAM);
@@ -48,8 +48,8 @@ esp_err_t photo_decode(const uint8_t *jpeg, size_t length, int orientation, snap
 
     int width = 0, height = 0;
     ESP_RETURN_ON_ERROR(decode_luma(jpeg, length, &width, &height), TAG, "decode");
-    ESP_LOGI(TAG, "%dx%d, %u bytes, orientation %d", width, height, (unsigned)length, orientation);
-    ESP_RETURN_ON_FALSE(snap_fit_photo(s_decoded, width, height, orientation, s_photo, out), ESP_ERR_INVALID_SIZE,
+    ESP_LOGI(TAG, "%dx%d, %u bytes, orientation %d", width, height, (unsigned)length, meta->orientation);
+    ESP_RETURN_ON_FALSE(snap_fit_photo(s_decoded, width, height, meta, s_photo, out), ESP_ERR_INVALID_SIZE,
                         TAG, "does not fit");
     return ESP_OK;
 }

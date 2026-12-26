@@ -63,4 +63,5 @@ def main():
         out.write("\n".join(lines))
 
 
-main()
+if __name__ == "__main__":
+    main()

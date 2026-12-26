@@ -1,6 +1,6 @@
 #include "camera_link.h"
 
-#include <ArduinoJson.h>
+#include "photo_info.h"
 #include <CameraList.h>
 #include <GrHttp.h>
 #include <NimBLEDevice.h>
@@ -144,29 +144,25 @@ bool readNewest(SnapBadge::CameraPhoto &out) {
   return true;
 }
 
-// Rotation of a photo, or 1. Optional: a failure must not lose the photo.
-int readOrientation(const std::string &name) {
+// Optional per-photo fields. Keep the preview if metadata is unavailable.
+void readPhotoInfo(const std::string &name, snap_metadata_t &meta, snapshake::Position &position) {
   SnapBadge::GrHttp http;
   std::string body;
   int status = 0;
+  meta = {};
+  meta.orientation = 1;
+  position = {};
   const std::string path = "/v1/photos/" + SnapBadge::GrApi::encodePath(name) + "/info";
-  if (!http.request("GET", path, "", SnapBadge::GrTransport::kCommandTimeoutMs, status, &body,
-                    SnapBadge::GrTransport::kCommandBodyMaxBytes)) {
-    ESP_LOGW(TAG, "photo info: %s", http.lastError().c_str());
-    return 1;
+  if (http.request("GET", path, "", SnapBadge::GrTransport::kCommandTimeoutMs, status, &body,
+                   SnapBadge::GrTransport::kCommandBodyMaxBytes) && status == 200) {
+    snapshake::parsePhotoInfo(body, meta, position);
+  } else {
+    ESP_LOGW(TAG, "photo metadata unavailable");
   }
-  JsonDocument filter;
-  filter["orientation"] = true;
-  JsonDocument info;
-  if (deserializeJson(info, body, DeserializationOption::Filter(filter))) {
-    ESP_LOGW(TAG, "photo info is not JSON");
-    return 1;
-  }
-  return info["orientation"] | 1;
 }
 
 camera_link_result_t download(Camera &camera, const std::string &known, const Deadline &deadline,
-                              camera_link_photo_t *out) {
+                              camera_link_photo_t *out, snapshake::Position &position) {
   SnapBadge::ISelfieApi &api = *camera.selfieApi();
   SnapBadge::CameraPhoto photo;
   const uint32_t start = nowMs();
@@ -192,7 +188,7 @@ camera_link_result_t download(Camera &camera, const std::string &known, const De
     if (api.downloadPreview(photo, s_jpeg, kPreviewMaxBytes, out->length)) {
       std::memcpy(out->name, name.c_str(), name.size() + 1);
       out->jpeg = s_jpeg;
-      out->orientation = readOrientation(name);
+      readPhotoInfo(name, out->metadata, position);
       return CAMERA_LINK_OK;
     }
     ESP_LOGW(TAG, "download: %s", api.lastError().c_str());
@@ -256,16 +252,18 @@ camera_link_result_t camera_link_fetch(const char *known, camera_link_photo_t *o
     return ready == SnapBadge::WlanError::PoweredOff ? CAMERA_LINK_OFF : CAMERA_LINK_FAILED;
   }
   camera_link_result_t result = CAMERA_LINK_FAILED;
+  snapshake::Position position;
   uint32_t joined = linked, fetched = linked;
   {
     HotspotGuard guard(*camera);
     SnapBadge::WlanCredentials credentials;
     if (openHotspot(*camera, credentials) && snapshake::hotspot::join(credentials, std::min(kJoinLimitMs, deadline.left()))) {
       joined = nowMs();
-      result = download(*camera, known, deadline, out);
+      result = download(*camera, known, deadline, out, position);
     }
     fetched = nowMs();
   }
+  if (result == CAMERA_LINK_OK) snapshake::resolveCity(position, out->metadata);
   ESP_LOGI(TAG, "%s: Bluetooth %lu ms, hotspot %lu ms, photo %lu ms, off %lu ms", camera_link_result_name(result),
            static_cast<unsigned long>(linked - start), static_cast<unsigned long>(joined - linked),
            static_cast<unsigned long>(fetched - joined), static_cast<unsigned long>(nowMs() - fetched));

@@ -38,6 +38,7 @@ static const char *TAG = "snapshake";
 #define NVS_SPACE        "snapshake"
 #define NVS_LOCK         "lock"
 #define NVS_REPORT       "report"
+#define NVS_NOTICE       "notice"   /* safe refresh area on the current print */
 #define NVS_PRINTED      "printed"  /* name of the photo on the panel */
 
 typedef enum { EVENT_TIMEOUT, EVENT_SHAKE, EVENT_KEY, EVENT_LOCK, EVENT_PAIR } event_t;
@@ -53,6 +54,7 @@ typedef struct {
 } report_t;
 
 static bool s_caption_shown;
+static snap_notice_t s_notice;
 static RTC_DATA_ATTR report_t s_report;
 static RTC_DATA_ATTR time_t s_since;
 static RTC_DATA_ATTR int s_start_mah10;
@@ -244,7 +246,7 @@ static void wait_for_rest(void)
 
 static void caption(snap_caption_t text)
 {
-    show_caption(text);
+    show_caption(text, s_notice);
     s_caption_shown = text != SNAP_CAPTION_NONE;
 }
 
@@ -269,11 +271,24 @@ static void pair_camera(void)
 static esp_err_t develop_photo(const camera_link_photo_t *photo)
 {
     snap_image_t image;
-    ESP_RETURN_ON_ERROR(photo_decode(photo->jpeg, photo->length, photo->orientation, &image), TAG, "decode");
-    ESP_RETURN_ON_ERROR(show_develop(&image), TAG, "develop");
-    ESP_ERROR_CHECK_WITHOUT_ABORT(save(NVS_PRINTED, photo->name, sizeof(photo->name)));
+    ESP_RETURN_ON_ERROR(photo_decode(photo->jpeg, photo->length, &photo->metadata, &image), TAG, "decode");
+    const snap_notice_t area = snap_notice_area(&image, &photo->metadata);
+    const bool moving = area.right != s_notice.right || area.y != s_notice.y ||
+                        area.wide != s_notice.wide || area.version != s_notice.version;
+    if (moving) {
+        /* If power fails mid-refresh, neither the previous nor the next
+         * rectangle is known safe. Disable partial captions until reprinted. */
+        const snap_notice_t pending = {.version = 2};
+        ESP_RETURN_ON_ERROR(save(NVS_NOTICE, &pending, sizeof(pending)), TAG, "notice pending");
+        s_notice = pending;
+    }
+    ESP_RETURN_ON_ERROR(show_develop(&image, &photo->metadata), TAG, "develop");
+    s_notice = area;
+    if (moving) ESP_ERROR_CHECK_WITHOUT_ABORT(save(NVS_NOTICE, &area, sizeof(area)));
     wait_for_rest();
-    return show_fix();
+    ESP_RETURN_ON_ERROR(show_fix(), TAG, "fix");
+    ESP_ERROR_CHECK_WITHOUT_ABORT(save(NVS_PRINTED, photo->name, sizeof(photo->name)));
+    return ESP_OK;
 }
 
 static void report_failure(camera_link_result_t result)
@@ -338,6 +353,7 @@ void app_main(void)
     s_guard = (snap_wake_guard_t){0};  /* the user is here, forget false wake-ups */
     if (wake == BSP_WAKE_MOTION) beep_ok();
     ESP_ERROR_CHECK(codecraft_config_start());  /* also starts NVS */
+    if (!load(NVS_NOTICE, &s_notice, sizeof(s_notice))) s_notice = (snap_notice_t){0};
     ESP_ERROR_CHECK(bsp_button_init(NULL, NULL));
     if (imu == ESP_OK) ESP_ERROR_CHECK_WITHOUT_ABORT(bsp_imu_start_sampling());
     if (wake == BSP_WAKE_MOTION) s_report.shakes++;

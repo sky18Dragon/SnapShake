@@ -67,7 +67,7 @@ label.file input{position:absolute;opacity:0;width:1px;height:1px}
   <h2>过程</h2>
   <ul id="log" aria-live="polite"></ul>
   <h2>计时依据</h2>
-  <p class="mut">蓝牙回连、开热点、入网、下载取自 SnapBadge 的真机记录，全刷 1.65 秒和灰阶刷新 1.22 秒取自 Sticky 的真机日志。冷启动、渲染和显影每步 0.55 秒没有实测，这里用估算值；Sticky 日志里单次局刷是 0.73–0.95 秒。照片只在本页处理，不会上传。</p>
+  <p class="mut">蓝牙回连、开热点、入网、下载取自 SnapBadge 的真机记录，全刷 1.65 秒和灰阶刷新 1.22 秒取自 Sticky 的真机日志。冷启动、渲染和显影每步 0.55 秒没有实测，这里用估算值；Sticky 日志里单次局刷是 0.73–0.95 秒。样片落款为排版示例。导入照片仅在本页处理，演示显影时不读取元数据，切换方向恢复样片。</p>
 </section>
 </main>
 <script>
@@ -94,12 +94,18 @@ function scene(w,h,old){ // 程序生成的黑白街景，仅作占位照片
   g.beginPath();g.arc(px,py-s*.9,s*.085,0,7);g.fill();g.beginPath();g.moveTo(px-s*.13,py-s*.78);g.lineTo(px+s*.13,py-s*.78);g.lineTo(px+s*.17,py-s*.32);g.lineTo(px+s*.15,py);g.lineTo(px+s*.06,py);g.lineTo(px,py-s*.3);g.lineTo(px-s*.1,py);g.lineTo(px-s*.18,py);g.lineTo(px-s*.15,py-s*.35);g.fill();
   const d=g.getImageData(0,0,w,h),p=d.data;for(let i=0;i<p.length;i+=4){const n=(R()-.5)*20;p[i]+=n;p[i+1]+=n;p[i+2]+=n}g.putImageData(d,0,0);return c}
 
-function luma(old){ // 相机 view 图：长边 720、短边 480，1:1 不缩放
-  const p=$('#orient').value==='p',w=p?480:720,h=p?720:480;let src=(!old&&userImg)||scene(w,h,old);
-  const c=new OffscreenCanvas(w,h),g=c.getContext('2d',{willReadFrequently:true}),k=Math.max(w/src.width,h/src.height);
-  g.drawImage(src,(w-src.width*k)/2,(h-src.height*k)/2,src.width*k,src.height*k);
+function luma(old){
+  const portrait=$('#orient').value==='p',custom=!old&&userImg;
+  const src=custom||scene(portrait?480:720,portrait?720:480,old);
+  const wide=src.width>src.height,W=wide?800:480,H=wide?480:800;
+  const k=Math.min((wide?720:432)/src.width,(wide?(custom?416:352):(custom?720:624))/src.height);
+  const w=Math.max(1,Math.round(src.width*k)),h=Math.max(1,Math.round(src.height*k));
+  const gap=wide?16:h<480?36:28;
+  const x=Math.floor((W-w)/2),y=custom?Math.floor((H-h)/2):Math.floor((H-h-gap-(wide?80:102))*.45);
+  const c=new OffscreenCanvas(w,h),g=c.getContext('2d',{willReadFrequently:true});
+  g.drawImage(src,0,0,w,h);
   const d=g.getImageData(0,0,w,h).data,o=new Float32Array(w*h);for(let i=0;i<o.length;i++)o[i]=(.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2])/255;
-  return{o,w,h}}
+  return{o,w,h,x,y,wide,label:!custom,top:custom?H-32:y+h+gap}}
 
 function dither({o,w,h},levels){ // Floyd–Steinberg
   const a=new Float32Array(o.length),q=new Uint8Array(o.length),m=levels-1;
@@ -108,10 +114,23 @@ function dither({o,w,h},levels){ // Floyd–Steinberg
     if(x+1<w)a[i+1]+=e*7/16;if(y+1<h){if(x)a[i+w-1]+=e*3/16;a[i+w]+=e*5/16;if(x+1<w)a[i+w+1]+=e/16}}
   return q}
 
-function chin(text,right=''){const p=cv.width===480;cx.save();cx.fillStyle=`rgb(${TONE[3]},${TONE[3]},${TONE[3]-6})`;
-  if(p)cx.fillRect(0,720,480,80);else{cx.fillRect(720,0,80,480);cx.translate(720,480);cx.rotate(-Math.PI/2)}
-  const base=p?769:49,W=480;cx.fillStyle=`rgb(${TONE[0]},${TONE[0]},${TONE[0]})`;cx.font='26px "PingFang SC",sans-serif';cx.fillText(text,24,base);
-  cx.font='22px ui-monospace,Menlo,monospace';cx.textAlign='right';cx.fillText(right,W-24,base);cx.restore()}
+let current;
+function caption(img){
+  current=img;
+  if(!img.label)return;
+  const {wide,x,top}=img;
+  cx.save();cx.fillStyle='#171717';cx.font='bold '+(wide?26:32)+'px sans-serif';
+  cx.fillText('上海',x,top+(wide?24:30));
+  cx.font=(wide?20:22)+'px sans-serif';
+  cx.fillText('RICOH GR IV',x,top+(wide?52:64));
+  cx.fillText('f/5.6   1/250s   ISO 400',x,top+(wide?78:98));cx.restore()
+}
+function chin(text){
+  const {x,w,top}=current,right=w<400?cv.width-24:x+w;
+  cx.save();cx.fillStyle='#e2e2dc';cx.fillRect(right-184,top,184,24);
+  cx.fillStyle='#171717';cx.font='16px sans-serif';cx.textAlign='right';
+  cx.fillText(text,right,top+19,184);cx.restore()
+}
 
 // 自下而上显影：先算好最终黑白点阵，再给每个黑点排出场步数。
 // 每个像素最多由白变黑一次，对应屏幕局刷时不闪、不留残影。
@@ -134,13 +153,13 @@ function developPlan({o,w,h}){const q=dither({o,w,h},2),v=new Float32Array(q.len
   return at}
 async function playDevelop(img){const at=developPlan(img);
   for(let k=1;k<=P.steps;k++)for(let m=1;m<=5;m++){showDevelop(img,at,k,m/5);await wait(P.ms/5)}}
-function showDevelop({w,h},at,k,mix){ // mix：第 k 步的像素由白变黑的进度
+function showDevelop({w,h,x,y},at,k,mix){ // mix：第 k 步的像素由白变黑的进度
   const d=cx.createImageData(w,h);for(let i=0;i<at.length;i++){const t=!at[i]||at[i]>k?TONE[3]:at[i]<k?TONE[0]:TONE[3]+(TONE[0]-TONE[3])*mix;
-    d.data[i*4]=t;d.data[i*4+1]=t;d.data[i*4+2]=t-6;d.data[i*4+3]=255}cx.putImageData(d,0,0)}
+    d.data[i*4]=t;d.data[i*4+1]=t;d.data[i*4+2]=t-6;d.data[i*4+3]=255}cx.putImageData(d,x,y)}
 function show(img,levels){const q=dither(img,levels),d=cx.createImageData(img.w,img.h);
-  for(let i=0;i<q.length;i++){const t=TONE[q[i]];d.data[i*4]=t;d.data[i*4+1]=t;d.data[i*4+2]=t-6;d.data[i*4+3]=255}cx.putImageData(d,0,0)}
-function fit(){const p=$('#orient').value==='p';cv.width=p?480:800;cv.height=p?800:480;$('#dev').className='device '+(p?'p':'l')}
-function old(){fit();show(luma(true),4);chin('12.24','R0001207');shown='old'}
+  for(let i=0;i<q.length;i++){const t=TONE[q[i]];d.data[i*4]=t;d.data[i*4+1]=t;d.data[i*4+2]=t-6;d.data[i*4+3]=255}cx.putImageData(d,img.x,img.y)}
+function fit(img){const p=!img.wide;cv.width=p?480:800;cv.height=p?800:480;$('#dev').className='device '+(p?'p':'l')}
+function old(){const img=luma(true);blank(img);show(img,4);caption(img);shown='old'}
 const wait=ms=>new Promise(r=>setTimeout(r,ms/+$('#speed').value));
 async function flash(n,ms){for(let i=0;i<n;i++){cx.fillStyle=i%2?'#e2e2dc':'#262626';cx.fillRect(0,0,cv.width,cv.height);await wait(ms/n)}}
 function beep(f,ms){try{const a=beep.a||=new AudioContext,o=a.createOscillator(),g=a.createGain();o.type='square';o.frequency.value=f;g.gain.value=.03;o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+ms/1000)}catch{}}
@@ -157,19 +176,19 @@ async function start(){
   if(sc==='cold')await step(500,'唤醒','主控冷启动，蜂鸣短响一声');
   chin('寻找相机…');
   if(sc!=='warm')await step(sc==='off'?6000:2800,'蓝牙回连','旧照片保留，只更新底边');
-  if(sc==='off'){beep(500,180);chin('没找到相机','12.24');add('结束','旧照片不动，继续休眠',true);return lock(false)}
+  if(sc==='off'){beep(500,180);chin('没找到相机 请开机');add('结束','旧照片不动，继续休眠',true);await wait(2000);chin('');return lock(false)}
   chin('正在取片…');
   await step(800,'开相机热点','蓝牙写入开关并读取凭据');
   await step(2300,'加入热点','按信道 1 / 6 / 11 扫描');
-  if(sc==='none'){await step(300,'读取列表','最新一张已在屏上');beep(700,90);chin(shown==='new'?'12.26':'12.24','没有新照片');add('结束','不重刷照片，关闭相机热点',true);return lock(false)}
+  if(sc==='none'){await step(300,'读取列表','最新一张已在屏上');beep(700,90);chin('没有新照片');add('结束','不重刷照片，关闭相机热点',true);await wait(2000);chin('');return lock(false)}
   await step(600,'取回照片','view 尺寸，约 56 KB');
   add('关闭热点','后台进行，不挡显影');
   const img=luma(false);await wait(300);t+=300;
-  cx.fillStyle=`rgb(${TONE[3]},${TONE[3]},${TONE[3]-6})`;cx.fillRect(0,0,cv.width,cv.height);await step(1650,'清成白片','黑白全刷，旧照片此时才消失');
-  add('显影',`从下往上 ${P.steps} 步，黑白局刷，不闪屏`);chin('12.26','');await playDevelop(img);t+=P.steps*P.ms;
+  blank(img);await step(1650,'清成白片','黑白全刷，旧照片此时才消失');
+  add('显影',`从下往上 ${P.steps} 步，黑白局刷，不闪屏`);await playDevelop(img);t+=P.steps*P.ms;
   if($('#fix').value==='gray'){await step(1000,'等待放稳','静止 1 秒后定影');
-    add('定影','4 级灰全刷，会闪几下');await flash(4,1220);t+=1220;show(img,4)}
-  chin('12.26','R0001208');shown='new';beep(2300,90);
+    add('定影','4 级灰全刷，会闪几下');await flash(4,1220);t+=1220;show(img,4);caption(img)}
+  current=img;shown='new';beep(2300,90);
   add('完成','关屏供电，设备休眠');lock(false)}
 
 // 调参：拖动时停在选定步数，实时重算
@@ -182,14 +201,14 @@ for(const[name,v]of Object.entries(PRESET)){const b=document.createElement('butt
 const text=()=>`步数 ${P.steps}，每步 ${P.ms} ms，过渡带 ${P.band}%，颗粒比例 ${P.grain}%，颗粒大小 ${P.size} px`;
 function sync(){$('#c_at').max=P.steps;for(const k in CTRL){$('#c_'+k).value=P[k];$('#o_'+k).textContent=CTRL[k][4](P[k])}
   $('#sum').textContent=`显影共 ${(P.steps*P.ms/1000).toFixed(1)} 秒。${text()}`}
-function blank(){fit();cx.fillStyle=`rgb(${TONE[3]},${TONE[3]},${TONE[3]-6})`;cx.fillRect(0,0,cv.width,cv.height);chin('12.26')}
-function preview(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;if(busy)return;const img=newImg();blank();showDevelop(img,developPlan(img),P.at,1);shown='tune'})}
-$('#replay').onclick=async()=>{if(busy)return;lock(true);const img=newImg();blank();await wait(300);await playDevelop(img);shown='tune';P.at=P.steps;sync();lock(false)};
+function blank(img){fit(img);cx.fillStyle=`rgb(${TONE[3]},${TONE[3]},${TONE[3]-6})`;cx.fillRect(0,0,cv.width,cv.height)}
+function preview(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;if(busy)return;const img=newImg();blank(img);showDevelop(img,developPlan(img),P.at,1);shown='tune'})}
+$('#replay').onclick=async()=>{if(busy)return;lock(true);const img=newImg();blank(img);await wait(300);await playDevelop(img);shown='tune';P.at=P.steps;sync();lock(false)};
 $('#copy').onclick=async()=>{const b=$('#copy');try{await navigator.clipboard.writeText(text());b.textContent='已复制'}catch{b.textContent='复制失败，请手动选下面的文字'}setTimeout(()=>b.textContent='复制参数',1800)};
 sync();
 
-$('#shake').onclick=start;$('#reset').onclick=()=>{old();$('#log').textContent=''};$('#orient').onchange=()=>{old();$('#log').textContent=''};
-$('#file').onchange=async e=>{const f=e.target.files[0];if(f){userImg=await createImageBitmap(f);const p=userImg.height>userImg.width;$('#orient').value=p?'p':'l';old()}};
+$('#shake').onclick=start;$('#reset').onclick=()=>{old();$('#log').textContent=''};$('#orient').onchange=()=>{userImg=null;$('#file').value='';old();$('#log').textContent=''};
+$('#file').onchange=async e=>{const f=e.target.files[0];if(f){userImg=await createImageBitmap(f);const p=userImg.height>=userImg.width;$('#orient').value=p?'p':'l';old()}};
 let lx=null,dir=0,turns=[];const dev=$('#dev');
 dev.onpointerdown=e=>{lx=e.clientX;turns=[];dir=0;dev.setPointerCapture(e.pointerId)};
 dev.onpointermove=e=>{if(lx===null||busy)return;const dx=e.clientX-lx;if(Math.abs(dx)<14)return;const d=Math.sign(dx);dev.style.transform=`translateX(${d*6}px)`;if(d!==dir){turns.push(e.timeStamp);turns=turns.filter(x=>e.timeStamp-x<900)}dir=d;lx=e.clientX;if(turns.length>=4){lx=null;dev.style.transform='';start()}};

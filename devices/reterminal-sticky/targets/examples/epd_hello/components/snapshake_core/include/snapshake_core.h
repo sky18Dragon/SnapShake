@@ -15,8 +15,7 @@
 extern "C" {
 #endif
 
-/* Logical panel, portrait. The photo fills one end, the caption border the
- * remaining 80 px: below a portrait photo, right of a landscape photo. */
+/* Physical buffer is portrait. Wide prints rotate both photo and text. */
 #define SNAP_PANEL_W      480
 #define SNAP_PANEL_H      800
 #define SNAP_PHOTO_SHORT  480
@@ -31,12 +30,32 @@ extern "C" {
 #define SNAP_STEPS_MAX    24
 #define SNAP_HIST_BINS    1001
 
-/* 8-bit luma, 0 = black. Only 480x720 and 720x480 are accepted. */
+/* 8-bit luma, 0 = black. Tightly packed pixels, origin in the upright print. */
 typedef struct {
     const uint8_t *luma;
     int width;
     int height;
+    int x, y;
 } snap_image_t;
+
+typedef enum {
+    SNAP_ASPECT_UNKNOWN, SNAP_ASPECT_3_2, SNAP_ASPECT_4_3, SNAP_ASPECT_1_1, SNAP_ASPECT_16_9
+} snap_aspect_t;
+
+typedef struct {
+    int orientation;
+    snap_aspect_t aspect;
+    char city[32];
+    char model[40];
+    char exposure[56];
+} snap_metadata_t;
+
+/* Only this geometry survives sleep. No photo metadata is persisted. */
+typedef struct {
+    uint16_t right, y;
+    uint8_t wide;
+    uint8_t version;
+} snap_notice_t;
 
 typedef struct {
     uint8_t steps;      /* 1..SNAP_STEPS_MAX */
@@ -56,13 +75,12 @@ bool snap_image_valid(const snap_image_t *img);
 /* Parse a binary PGM (P5, maxval 255) without copying the pixels. */
 bool snap_pgm_parse(const uint8_t *data, size_t len, snap_image_t *out);
 
-/* Turn a camera image upright and centre it on white, giving a photo of
- * 480x720 or 720x480 (square images use the portrait one). `orientation` is
- * the EXIF value; an image that is already upright is not turned again, and
- * mirrored values count as upright. No scaling: false if the image is larger.
+/* Remove confirmed preview padding, orient and scale without cropping content.
  * out holds SNAP_PHOTO_PIXELS bytes and must not overlap src. */
-bool snap_fit_photo(const uint8_t *src, int width, int height, int orientation,
+bool snap_fit_photo(const uint8_t *src, int width, int height, const snap_metadata_t *meta,
                     uint8_t *out, snap_image_t *img);
+snap_notice_t snap_notice_area(const snap_image_t *img, const snap_metadata_t *meta);
+void snap_render_label(const snap_image_t *img, const snap_metadata_t *meta, uint8_t *gray4);
 
 /* Floyd-Steinberg to `levels` (2 or 4) tones. out holds SNAP_PHOTO_PIXELS
  * values, 0 = black ... levels - 1 = white. */
@@ -96,6 +114,8 @@ typedef enum {
     SNAP_CAPTION_PAIR_FAILED,
     SNAP_CAPTION_COUNT,
 } snap_caption_t;
+
+void snap_notice_frames(snap_notice_t area, snap_caption_t caption, uint8_t *frame, uint8_t *prev);
 
 /* Fill two mono frames for a refresh that redraws the border only. They are
  * equal over the photo, so its pixels are not driven, and opposite over the
