@@ -17,7 +17,15 @@
       "devices/reterminal-sticky/targets/bsp/include/bsp_button.h",
       "devices/reterminal-sticky/targets/bsp/src/bsp_button.c",
       "devices/reterminal-sticky/targets/bsp/include/bsp_power.h",
-      "devices/reterminal-sticky/targets/bsp/src/bsp_power.c"
+      "devices/reterminal-sticky/targets/bsp/src/bsp_power.c",
+      "devices/reterminal-sticky/targets/bsp/include/bsp_buzzer.h",
+      "devices/reterminal-sticky/targets/bsp/src/bsp_buzzer.c",
+      "devices/reterminal-sticky/targets/bsp/include/bsp_gauge.h",
+      "devices/reterminal-sticky/targets/bsp/src/bsp_gauge.c",
+      "devices/reterminal-sticky/targets/bsp/include/bsp_i2c1.h",
+      "devices/reterminal-sticky/targets/bsp/src/bsp_i2c1.c",
+      "devices/reterminal-sticky/targets/bsp/include/bsp_imu.h",
+      "devices/reterminal-sticky/targets/bsp/src/bsp_imu.c"
     ]
   },
   "examples": [
