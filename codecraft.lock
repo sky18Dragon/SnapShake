@@ -224,7 +224,7 @@
     "AGENTS.md": "13bf8d0a0661e55674ce21eb0f51d4ea656a8beac29490357eccada7088190fa",
     "LICENSE": "0353a8ae950232a70f0379a4b8a10b661b2f3e3a598e9411332fc0d4f98947fa",
     "NOTICE": "edc1401d53b0851cc131a56e25aed2697c014a9609e0e616fdfd39780d4109a0",
-    "README.md": "b6c78e1657dc0e428a322b0283eb837a5ff6fbb936c28e1fca971847c9cf77dd",
+    "README.md": "6d22eceb2529d71afeaae3a70c190329591b7b45662b160abfb780a53b5f7aea",
     "devices/reterminal-sticky/AGENTS.md": "9e2ef8410360136b22ab2b699dcd1d1e291db3d29917d31e064a8c3ecbc97863",
     "devices/reterminal-sticky/reference/add-information-page.md": "04ff4491e5244c58788426079206ab1ed20db8d3870b07bb987238e48c4f0b84",
     "devices/reterminal-sticky/reference/button-touch-navigation.md": "11dbdceeed5d2ab73b0543aa5bf4ea9e55a1e564026dc28a41292eb3e30a17eb",
@@ -277,7 +277,7 @@
     "devices/reterminal-sticky/targets/target.json": "315c14c8f752b49035b3b17aec092c040b1472f54c2ee5127e189a66d86533db",
     "docs/development/application-workflow.md": "4d29cd892f2418cb79cc20973aa088d5a1b8d18abbd5d631568b677259f22b1e",
     "docs/development/esp-application-configuration.md": "330bb97c73d22f81527f50a217d564a8d8acaa2cbbe5090c60a6bccb4e9d2187",
-    "docs/真机测试记录.md": "2b20446da0c953b0449c825d2799f997d2625c011ce8a8a160f2b771b53ed235",
+    "docs/真机测试记录.md": "0e9b60dce2b7eb66dd9676f0c00217eb3cc8b233456aeee62280b012feed0ae9",
     "docs/需求计划.md": "70f82467c7d0024e9354413f9bd8ae1197d4e3c24755c03c4ca9b15f601c72d7",
     "platforms/esp-idf/AGENTS.md": "a58421043252311fbe7bfa095df7ac45245f60dd01813a47a678d9d35b92ca1d",
     "platforms/esp-idf/cmake/bsp.cmake": "c7ddbc204cb3cb0cf57632dbb0488d1bbf3adc0cc9d923b3f71a9ee8c3d9ca68",
@@ -479,7 +479,7 @@
     "version": "ESP-IDF v6.0.2"
   },
   "schema_version": 4,
-  "source_digest": "df22e3576fe9d4a0de5de5b6fac22c6c1a0b6b790919da7cc4078c589fdbb0f7",
+  "source_digest": "2b58139f950c9bf5bee1d3f95ab7bca4425e746e071ee4b1f3b6e96e9f02663f",
   "target": "esp-idf/reterminal-sticky",
   "variant": null
 }
