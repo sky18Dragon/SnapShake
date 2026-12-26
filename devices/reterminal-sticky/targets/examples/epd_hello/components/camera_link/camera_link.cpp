@@ -63,7 +63,13 @@ Camera *savedCamera() {
 }
 
 camera_link_result_t connect(Camera &camera) {
-  if (camera.isConnected() || camera.connect(false)) {
+  if (camera.isConnected()) {
+    return CAMERA_LINK_OK;
+  }
+  // A link the camera dropped still holds the only NimBLE client: release it,
+  // or connecting fails at once without looking for the camera.
+  camera.disconnect();
+  if (camera.connect(false)) {
     return CAMERA_LINK_OK;
   }
   ESP_LOGW(TAG, "connect: %s", camera.lastError().c_str());
@@ -145,7 +151,10 @@ camera_link_result_t download(Camera &camera, const std::string &known, const De
                               camera_link_photo_t *out) {
   SnapBadge::ISelfieApi &api = *camera.selfieApi();
   SnapBadge::CameraPhoto photo;
-  switch (snapshake::waitForNewest(api, known, deadline.left(), nowMs, sleepMs, photo)) {
+  const uint32_t start = nowMs();
+  const snapshake::Newest newest = snapshake::waitForNewest(api, known, deadline.left(), nowMs, sleepMs, photo);
+  ESP_LOGI(TAG, "photo list %lu ms", static_cast<unsigned long>(nowMs() - start));
+  switch (newest) {
     case snapshake::Newest::Unchanged:
       return CAMERA_LINK_NO_NEW;
     case snapshake::Newest::Failed:

@@ -375,7 +375,7 @@
       "devices/reterminal-sticky/targets/examples/epd_hello/components/camera/portable/PhotoBatch.h": "ce197989ceb397e8b55e47b8618326b7b360f362691adac3b06ad6022bd5d529",
       "devices/reterminal-sticky/targets/examples/epd_hello/components/camera/portable/WlanCredentials.h": "f5478bc438767f7777855ecdebb481905788e57eaed6a3551dd96e94c903a502",
       "devices/reterminal-sticky/targets/examples/epd_hello/components/camera_link/CMakeLists.txt": "4ab0a9275b64af4fc6eb3795c1059fb1b9e2803a938b6bcb7693eb2fa4f98d79",
-      "devices/reterminal-sticky/targets/examples/epd_hello/components/camera_link/camera_link.cpp": "ce35a8aef4ec8f4acb4e76b36391957a9487db4b6401acfa644040eb7007fa75",
+      "devices/reterminal-sticky/targets/examples/epd_hello/components/camera_link/camera_link.cpp": "64fe1835da2326d3ddedc149a16668c79aa2c6a9f25b5a475049117aa642795c",
       "devices/reterminal-sticky/targets/examples/epd_hello/components/camera_link/hotspot.cpp": "e7c140193f929c576a9868e9fb59db776fb5e517b9f766281dd8cac5507cb190",
       "devices/reterminal-sticky/targets/examples/epd_hello/components/camera_link/hotspot.h": "a4a4a9fc0c6fc9c18d111355830c40679697f4abd8aef39e4386e615b37af751",
       "devices/reterminal-sticky/targets/examples/epd_hello/components/camera_link/include/camera_link.h": "9d6c2f2325f5d3426cdc71cbe3342ff607ab31fb77cc4b7905349b2b77467e27",
@@ -448,7 +448,7 @@
       "devices/reterminal-sticky/targets/examples/epd_hello/dependencies.lock": "31df5a59ae7a1353797d81464b53193d073a0e6afa7abbd3586a21c9d1b1e6e9",
       "devices/reterminal-sticky/targets/examples/epd_hello/main/CMakeLists.txt": "e260c4eacfef0e5947d82f69e32a1138ec85dee2635385f19af64e51944fd865",
       "devices/reterminal-sticky/targets/examples/epd_hello/main/idf_component.yml": "378308484ed3fb2509787b9767bd1ee0a890bd6179c5d32dc6405ad526b1ad4a",
-      "devices/reterminal-sticky/targets/examples/epd_hello/main/main.c": "b442bfcbb178701e1066ea74f714a824ce41af1921c9706399c045aa8a4130af",
+      "devices/reterminal-sticky/targets/examples/epd_hello/main/main.c": "ec254c4f30be2e9384867d1b527e62d1015af60a78886b47d26b31f919be745e",
       "devices/reterminal-sticky/targets/examples/epd_hello/main/photo_decode.c": "bf71f5afa0fa5f8ca6768e2638d6572b4d672058c256a9849c5f0fd06219fb20",
       "devices/reterminal-sticky/targets/examples/epd_hello/main/photo_decode.h": "bb98702e8bc9a043d159865709afef177347fe7169150da6477c35f3cace5555",
       "devices/reterminal-sticky/targets/examples/epd_hello/main/show.c": "4d3f1960a560a07eeee7a06a552025d5e83f6ff66ae50d014cbb2a30d88c1de2",
@@ -495,7 +495,7 @@
     "LICENSE": "0353a8ae950232a70f0379a4b8a10b661b2f3e3a598e9411332fc0d4f98947fa",
     "LICENSES/MIT-furble.txt": "1a2c7b6a902049bd08835ac38d5a0d79e81e9d8b2ea214a403f2b908a9208373",
     "NOTICE": "fa4590cbc0cfa6ec30d61976225e96da7d26df6ad30052e6bcea3c8fb22405df",
-    "README.md": "ce3381d2ec5dbc410949604316a3677f7dd2f74236b23e6c1efe4d329444b062",
+    "README.md": "bef45bf46cb35fa45e52316d637f14916dadd2fb53b967860596a6547184583e",
     "devices/reterminal-sticky/AGENTS.md": "9e2ef8410360136b22ab2b699dcd1d1e291db3d29917d31e064a8c3ecbc97863",
     "devices/reterminal-sticky/reference/add-information-page.md": "04ff4491e5244c58788426079206ab1ed20db8d3870b07bb987238e48c4f0b84",
     "devices/reterminal-sticky/reference/button-touch-navigation.md": "11dbdceeed5d2ab73b0543aa5bf4ea9e55a1e564026dc28a41292eb3e30a17eb",
@@ -556,7 +556,7 @@
     "devices/reterminal-sticky/targets/examples/epd_hello/components/camera/portable/PhotoBatch.h": "ce197989ceb397e8b55e47b8618326b7b360f362691adac3b06ad6022bd5d529",
     "devices/reterminal-sticky/targets/examples/epd_hello/components/camera/portable/WlanCredentials.h": "f5478bc438767f7777855ecdebb481905788e57eaed6a3551dd96e94c903a502",
     "devices/reterminal-sticky/targets/examples/epd_hello/components/camera_link/CMakeLists.txt": "4ab0a9275b64af4fc6eb3795c1059fb1b9e2803a938b6bcb7693eb2fa4f98d79",
-    "devices/reterminal-sticky/targets/examples/epd_hello/components/camera_link/camera_link.cpp": "ce35a8aef4ec8f4acb4e76b36391957a9487db4b6401acfa644040eb7007fa75",
+    "devices/reterminal-sticky/targets/examples/epd_hello/components/camera_link/camera_link.cpp": "64fe1835da2326d3ddedc149a16668c79aa2c6a9f25b5a475049117aa642795c",
     "devices/reterminal-sticky/targets/examples/epd_hello/components/camera_link/hotspot.cpp": "e7c140193f929c576a9868e9fb59db776fb5e517b9f766281dd8cac5507cb190",
     "devices/reterminal-sticky/targets/examples/epd_hello/components/camera_link/hotspot.h": "a4a4a9fc0c6fc9c18d111355830c40679697f4abd8aef39e4386e615b37af751",
     "devices/reterminal-sticky/targets/examples/epd_hello/components/camera_link/include/camera_link.h": "9d6c2f2325f5d3426cdc71cbe3342ff607ab31fb77cc4b7905349b2b77467e27",
@@ -629,7 +629,7 @@
     "devices/reterminal-sticky/targets/examples/epd_hello/dependencies.lock": "31df5a59ae7a1353797d81464b53193d073a0e6afa7abbd3586a21c9d1b1e6e9",
     "devices/reterminal-sticky/targets/examples/epd_hello/main/CMakeLists.txt": "e260c4eacfef0e5947d82f69e32a1138ec85dee2635385f19af64e51944fd865",
     "devices/reterminal-sticky/targets/examples/epd_hello/main/idf_component.yml": "378308484ed3fb2509787b9767bd1ee0a890bd6179c5d32dc6405ad526b1ad4a",
-    "devices/reterminal-sticky/targets/examples/epd_hello/main/main.c": "b442bfcbb178701e1066ea74f714a824ce41af1921c9706399c045aa8a4130af",
+    "devices/reterminal-sticky/targets/examples/epd_hello/main/main.c": "ec254c4f30be2e9384867d1b527e62d1015af60a78886b47d26b31f919be745e",
     "devices/reterminal-sticky/targets/examples/epd_hello/main/photo_decode.c": "bf71f5afa0fa5f8ca6768e2638d6572b4d672058c256a9849c5f0fd06219fb20",
     "devices/reterminal-sticky/targets/examples/epd_hello/main/photo_decode.h": "bb98702e8bc9a043d159865709afef177347fe7169150da6477c35f3cace5555",
     "devices/reterminal-sticky/targets/examples/epd_hello/main/show.c": "4d3f1960a560a07eeee7a06a552025d5e83f6ff66ae50d014cbb2a30d88c1de2",
@@ -638,7 +638,7 @@
     "devices/reterminal-sticky/targets/target.json": "315c14c8f752b49035b3b17aec092c040b1472f54c2ee5127e189a66d86533db",
     "docs/development/application-workflow.md": "4d29cd892f2418cb79cc20973aa088d5a1b8d18abbd5d631568b677259f22b1e",
     "docs/development/esp-application-configuration.md": "330bb97c73d22f81527f50a217d564a8d8acaa2cbbe5090c60a6bccb4e9d2187",
-    "docs/真机测试记录.md": "7d4a9c9db658cf592ef73781ebc73be569b47be43978bd5e22f904eb0bb1e0d9",
+    "docs/真机测试记录.md": "80cc841ef6d07f52b59e3410bbc6532fb6ff8176fd59fb36773b89ca80b6e569",
     "docs/需求计划.md": "70f82467c7d0024e9354413f9bd8ae1197d4e3c24755c03c4ca9b15f601c72d7",
     "platforms/esp-idf/AGENTS.md": "a58421043252311fbe7bfa095df7ac45245f60dd01813a47a678d9d35b92ca1d",
     "platforms/esp-idf/cmake/bsp.cmake": "c7ddbc204cb3cb0cf57632dbb0488d1bbf3adc0cc9d923b3f71a9ee8c3d9ca68",
@@ -675,7 +675,7 @@
     "tools/application/resource.json": "0b47a6ff925fdd2130f688fc786aa01d24aa874a16dfdc19d2e22aea795e5cb4",
     "tools/idf-env.sh": "c379d54dfa16dbc81ac2839e0720d711720ed127440a0b4170463c3695d12d2f",
     "tools/photo_to_pgm.swift": "e5ce86cec824b78bd9cf8596429e6b83f72770050efd985834597b3fa1f3c0d6",
-    "方案.md": "c63d903823c7d474e119429c2d167904267cbf097d6c4442bd7ae25681de3f51"
+    "方案.md": "bc0c47bca8090d3eaf8b79881d56b7296303156cfb9f2acc6872e4522155294a"
   },
   "origin": {
     "cli": {
@@ -844,7 +844,7 @@
     "version": "ESP-IDF v6.0.2"
   },
   "schema_version": 4,
-  "source_digest": "2322245e8f46e4418e36c4950e4fea4d81b7f3baa13b2f13127fd54e64207837",
+  "source_digest": "cf10a478b4667c95d68dd986077c208eba67405f3951f030aaf6e72f8b75dae0",
   "target": "esp-idf/reterminal-sticky",
   "variant": null
 }

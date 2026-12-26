@@ -31,6 +31,8 @@ static const char *TAG = "snapshake";
 #define KEY_SETTLE_MS    100   /* until the button task has a debounced level */
 #define MOVING_RETRY_S   5     /* being carried: arm again soon */
 #define LOCK_HOLD_MS     2000
+#define BEEP_HZ          2000  /* 400 to 600 Hz cannot be heard on this buzzer */
+#define BEEP_GAP_MS      120
 #define PAIR_HOLD_MS     3000
 #define NVS_SPACE        "snapshake"
 #define NVS_LOCK         "lock"
@@ -68,6 +70,20 @@ static void beep(uint32_t hz, uint32_t ms)
 {
     if (bsp_buzzer_tone(hz, ms) != ESP_OK) ESP_LOGW(TAG, "buzzer failed");
 }
+
+/* Results differ in rhythm, not in pitch. */
+static void beep_times(int count, uint32_t ms)
+{
+    for (int i = 0; i < count; i++) {
+        if (i > 0) vTaskDelay(pdMS_TO_TICKS(BEEP_GAP_MS));
+        beep(BEEP_HZ, ms);
+    }
+}
+
+static void beep_ok(void) { beep_times(1, 60); }
+static void beep_pairing(void) { beep_times(2, 60); }
+static void beep_no_new(void) { beep_times(1, 600); }
+static void beep_failed(void) { beep_times(3, 250); }
 
 /* ---- Sleep ---- */
 
@@ -175,7 +191,7 @@ static bool toggle_lock(bool locked)
 {
     const bool wanted = !locked;
     if (save(NVS_LOCK, &wanted, sizeof(wanted)) != ESP_OK) {
-        beep(400, 500);
+        beep_failed();
         return locked;
     }
     locked = wanted;
@@ -222,13 +238,10 @@ static void wait_for_rest(void)
     ESP_LOGI(TAG, "%s after %" PRIu32 " ms", still ? "at rest" : "still moving", now_ms() - start);
 }
 
-static void beep_failed(void) { beep(400, 500); }
-
 static void pair_camera(void)
 {
     ESP_LOGI(TAG, "pairing, confirm on the camera");
-    beep(2000, 60);
-    beep(2000, 60);
+    beep_pairing();
     const camera_link_result_t result = camera_link_pair();
     ESP_LOGI(TAG, "pairing: %s", camera_link_result_name(result));
     if (result != CAMERA_LINK_OK) {
@@ -259,7 +272,7 @@ static void print_newest(void)
     if (!load(NVS_PRINTED, printed, sizeof(printed))) printed[0] = '\0';
     const camera_link_result_t fetched = camera_link_fetch(printed, &photo);
     if (fetched == CAMERA_LINK_NO_NEW) {
-        beep(600, 120);
+        beep_no_new();
         return;
     }
     if (fetched != CAMERA_LINK_OK) {
@@ -268,7 +281,7 @@ static void print_newest(void)
     }
     const esp_err_t err = develop_photo(&photo);
     ESP_LOGI(TAG, "print: %s", esp_err_to_name(err));
-    if (err == ESP_OK) beep(2000, 60);
+    if (err == ESP_OK) beep_ok();
     else beep_failed();
 }
 
@@ -285,7 +298,7 @@ void app_main(void)
     if (wake == BSP_WAKE_TIMER) sleep_now(false, 0);  /* the pause is over */
 
     s_guard = (snap_wake_guard_t){0};  /* the user is here, forget false wake-ups */
-    if (wake == BSP_WAKE_MOTION) beep(2000, 60);
+    if (wake == BSP_WAKE_MOTION) beep_ok();
     ESP_ERROR_CHECK(codecraft_config_start());  /* also starts NVS */
     ESP_ERROR_CHECK(bsp_button_init(NULL, NULL));
     if (imu == ESP_OK) ESP_ERROR_CHECK_WITHOUT_ABORT(bsp_imu_start_sampling());
@@ -323,7 +336,7 @@ void app_main(void)
             }
             /* fall through */
         case EVENT_SHAKE:
-            beep(2000, 60);
+            beep_ok();
             print_newest();
             break;
         }
