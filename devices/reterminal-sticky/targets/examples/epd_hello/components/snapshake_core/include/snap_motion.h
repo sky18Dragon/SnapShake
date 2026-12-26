@@ -25,7 +25,10 @@ typedef struct { float x, y, z; } snap_accel_t;
 #define SNAP_SHAKE_SWING_G     1.5f  /* smallest change between two turns */
 #define SNAP_SHAKE_WINDOW_MS   800
 #define SNAP_SHAKE_MIN_GAP_MS  50    /* closer turns are vibration */
-#define SNAP_SHAKE_CONFIRM_MS  1200  /* how long to watch after a wake-up */
+/* After a wake-up watch this long, and on while swings keep coming. */
+#define SNAP_SHAKE_CONFIRM_MS  1200
+#define SNAP_SHAKE_PAUSE_MS    600
+#define SNAP_SHAKE_WATCH_MS    3000
 
 /* Counts large back-and-forth swings between turning points. Only differences
  * matter, so orientation and starting in mid-shake do not. */
@@ -41,6 +44,9 @@ typedef struct {
 
 /* Zero-initialise the state. Returns true once enough swings line up. */
 bool snap_shake_update(snap_shake_t *s, snap_accel_t a, uint32_t now_ms);
+
+/* False when it is time to give up on a wake-up that began at start_ms. */
+bool snap_shake_worth_watching(const snap_shake_t *s, uint32_t start_ms, uint32_t now_ms);
 
 #define SNAP_REST_G   0.08f
 #define SNAP_REST_MS  1000

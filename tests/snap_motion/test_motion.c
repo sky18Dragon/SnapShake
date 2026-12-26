@@ -83,6 +83,36 @@ static void test_other_motion(void)
     }
 }
 
+/* Still until begin_ms, then shaken. Returns the time recognised, or minus
+ * the time given up. */
+static int watch(int begin_ms, float g)
+{
+    const motion_t m = {4.0f, g, 0, 0, 0.05f, {1, 0, 0}, {0, 0, 1}};
+    const motion_t still = {1.0f, 0, 0, 0, 0.05f, {1, 0, 0}, {0, 0, 1}};
+    snap_shake_t s = {0};
+    int t = 0;
+    while (snap_shake_worth_watching(&s, 5000, (uint32_t)(5000 + t))) {
+        const snap_accel_t a = at(t < begin_ms ? &still : &m, (float)t / 1000.0f);
+        if (snap_shake_update(&s, a, (uint32_t)(5000 + t))) return t;
+        t += SAMPLE_MS;
+    }
+    return -t;
+}
+
+static void test_watch(void)
+{
+    CHECK(watch(9999, 0) == -SNAP_SHAKE_CONFIRM_MS, "still: %d", watch(9999, 0));
+    CHECK(watch(900, 2.0f) > SNAP_SHAKE_CONFIRM_MS, "late shake: %d", watch(900, 2.0f));
+    /* Slow swings keep it watching, but never longer than the limit. */
+    const motion_t walk = {1.8f, 1.0f, 0, 0, 0.05f, {0, 0, 1}, {0, 0, 1}};
+    snap_shake_t s = {0};
+    int t = 0;
+    for (; snap_shake_worth_watching(&s, 0, (uint32_t)t); t += SAMPLE_MS) {
+        CHECK(!snap_shake_update(&s, at(&walk, (float)t / 1000.0f), (uint32_t)t), "walk fired at %d", t);
+    }
+    CHECK(t == SNAP_SHAKE_WATCH_MS, "walk watched for %d ms", t);
+}
+
 static void test_rest(void)
 {
     snap_rest_t r = {0};
@@ -130,6 +160,7 @@ int main(void)
     test_shakes();
     test_walking();
     test_other_motion();
+    test_watch();
     test_rest();
     test_wake_guard();
     test_press();

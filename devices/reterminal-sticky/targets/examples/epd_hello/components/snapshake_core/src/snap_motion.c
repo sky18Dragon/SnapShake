@@ -69,6 +69,14 @@ bool snap_shake_update(snap_shake_t *s, snap_accel_t a, uint32_t now_ms)
     return window_full(s, now_ms);
 }
 
+bool snap_shake_worth_watching(const snap_shake_t *s, uint32_t start_ms, uint32_t now_ms)
+{
+    const uint32_t watched = now_ms - start_ms;
+    if (watched < SNAP_SHAKE_CONFIRM_MS) return true;
+    if (watched >= SNAP_SHAKE_WATCH_MS || s->swings == 0) return false;
+    return now_ms - s->swing_ms[s->swings - 1] < SNAP_SHAKE_PAUSE_MS;
+}
+
 bool snap_rest_update(snap_rest_t *r, snap_accel_t a, uint32_t now_ms)
 {
     const snap_accel_t move = minus(a, r->anchor);

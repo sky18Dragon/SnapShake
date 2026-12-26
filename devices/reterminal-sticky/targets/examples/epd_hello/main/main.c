@@ -31,7 +31,8 @@ static const char *TAG = "snapshake";
 #define MOVING_RETRY_S   5     /* being carried: arm again soon */
 #define PHOTO_COUNT      2
 #define NVS_SPACE        "snapshake"
-#define NVS_LOCKED       "locked"
+#define NVS_LOCK         "lock"
+#define NVS_REPORT       "report"
 
 extern const uint8_t portrait_start[] asm("_binary_test_portrait_pgm_start");
 extern const uint8_t portrait_end[] asm("_binary_test_portrait_pgm_end");
@@ -40,16 +41,19 @@ extern const uint8_t landscape_end[] asm("_binary_test_landscape_pgm_end");
 
 typedef enum { EVENT_TIMEOUT, EVENT_SHAKE, EVENT_KEY, EVENT_KEY_LONG, EVENT_NEXT } event_t;
 
-/* Battery level when the user last let the device sleep, to measure the
- * average drain. Kept in deep sleep, cleared by a reset. */
+/* What happened since the last reset. Unplugging USB ends the serial log, so
+ * every user wake-up also saves a report to flash for the next reset. */
 typedef struct {
-    time_t since;
-    int mah10;
+    int64_t elapsed_s;
+    int32_t used_mah10;  /* 0.1 mAh; only meaningful on battery */
+    uint32_t shakes;
     uint32_t false_wakes;
-    bool valid;
-} sleep_record_t;
+    uint32_t pauses;
+} report_t;
 
-static RTC_DATA_ATTR sleep_record_t s_sleep;
+static RTC_DATA_ATTR report_t s_report;
+static RTC_DATA_ATTR time_t s_since;
+static RTC_DATA_ATTR int s_start_mah10;
 static RTC_DATA_ATTR snap_wake_guard_t s_guard;
 static RTC_DATA_ATTR uint8_t s_photo;
 
@@ -86,33 +90,13 @@ static _Noreturn void sleep_now(bool locked, uint32_t pause_s)
     bsp_power_sleep(on_motion, pause_s);
 }
 
-static void start_sleep_record(void)
-{
-    bsp_gauge_t gauge;
-    s_sleep = (sleep_record_t){.since = time(NULL)};
-    if (bsp_gauge_read(&gauge) != ESP_OK) return;
-    s_sleep.mah10 = gauge.remaining_mah10;
-    s_sleep.valid = true;
-}
-
-static void log_battery(void)
-{
-    bsp_gauge_t gauge;
-    if (bsp_gauge_read(&gauge) != ESP_OK) return;
-    ESP_LOGI(TAG, "battery %d mV, %.1f mA, %.1f of %.1f mAh", gauge.voltage_mv, gauge.current_ma10 / 10.0,
-             gauge.remaining_mah10 / 10.0, gauge.design_mah10 / 10.0);
-    if (!s_sleep.valid) return;
-    ESP_LOGI(TAG, "slept %" PRId64 " s, used %.1f mAh, %" PRIu32 " false wake-ups",
-             (int64_t)(time(NULL) - s_sleep.since), (s_sleep.mah10 - gauge.remaining_mah10) / 10.0, s_sleep.false_wakes);
-}
-
 /* The motion that woke us is already under way; watch whether it goes on. */
 static bool confirm_shake(void)
 {
     snap_shake_t shake = {0};
     const uint32_t start = now_ms();
     if (bsp_imu_start_sampling() != ESP_OK) return false;
-    while (now_ms() - start < SNAP_SHAKE_CONFIRM_MS) {
+    while (snap_shake_worth_watching(&shake, start, now_ms())) {
         snap_accel_t a;
         if (read_accel(&a) && snap_shake_update(&shake, a, now_ms())) {
             ESP_LOGI(TAG, "shake confirmed after %" PRIu32 " ms, largest swing %.1f g", now_ms() - start,
@@ -131,42 +115,72 @@ static void require_shake(void)
 {
     bool moved = false;
     if (bsp_imu_take_wake_event(&moved) == ESP_OK && moved && confirm_shake()) return;
-    s_sleep.false_wakes++;
+    s_report.false_wakes++;
     const bool pause = moved && snap_wake_guard_false(&s_guard, (uint32_t)time(NULL));
     ESP_LOGI(TAG, "%s, back to sleep%s", moved ? "false wake-up" : "interrupt not from the IMU",
              pause ? ", shaking paused" : "");
+    s_report.pauses += pause;
     sleep_now(false, pause ? SNAP_WAKE_PAUSE_S : 0);
 }
 
-/* ---- Lock ---- */
+/* ---- Saved state ---- */
 
-static bool load_locked(void)
+static bool load(const char *key, void *data, size_t size)
 {
     nvs_handle_t nvs;
-    uint8_t locked = 0;
+    size_t stored = size;
     if (nvs_open(NVS_SPACE, NVS_READONLY, &nvs) != ESP_OK) return false;  /* never saved */
-    nvs_get_u8(nvs, NVS_LOCKED, &locked);
+    const esp_err_t err = nvs_get_blob(nvs, key, data, &stored);
     nvs_close(nvs);
-    return locked;
+    return err == ESP_OK && stored == size;
 }
 
-static esp_err_t save_locked(bool locked)
+static esp_err_t save(const char *key, const void *data, size_t size)
 {
     nvs_handle_t nvs;
     ESP_RETURN_ON_ERROR(nvs_open(NVS_SPACE, NVS_READWRITE, &nvs), TAG, "nvs");
-    esp_err_t err = nvs_set_u8(nvs, NVS_LOCKED, locked);
+    esp_err_t err = nvs_set_blob(nvs, key, data, size);
     if (err == ESP_OK) err = nvs_commit(nvs);
     nvs_close(nvs);
     return err;
 }
 
+static void log_report(const char *what, const report_t *r)
+{
+    ESP_LOGI(TAG, "%s: %" PRId64 " s, used %.1f mAh, %" PRIu32 " shakes, %" PRIu32 " false wake-ups, %" PRIu32 " pauses",
+             what, r->elapsed_s, r->used_mah10 / 10.0, r->shakes, r->false_wakes, r->pauses);
+}
+
+/* After a reset show the saved report and start a new one, otherwise bring
+ * the current one up to date and save it. */
+static void update_report(bool reset)
+{
+    bsp_gauge_t gauge = {0};
+    if (bsp_gauge_read(&gauge) == ESP_OK) {
+        ESP_LOGI(TAG, "battery %d mV, %.1f mA, %.1f of %.1f mAh", gauge.voltage_mv, gauge.current_ma10 / 10.0,
+                 gauge.remaining_mah10 / 10.0, gauge.design_mah10 / 10.0);
+    }
+    if (reset) {
+        report_t saved;
+        if (load(NVS_REPORT, &saved, sizeof(saved))) log_report("before this reset", &saved);
+        s_since = time(NULL);
+        s_start_mah10 = gauge.remaining_mah10;
+        return;
+    }
+    s_report.elapsed_s = time(NULL) - s_since;
+    s_report.used_mah10 = s_start_mah10 - gauge.remaining_mah10;
+    log_report("since reset", &s_report);
+    ESP_ERROR_CHECK_WITHOUT_ABORT(save(NVS_REPORT, &s_report, sizeof(s_report)));
+}
+
 static bool toggle_lock(bool locked)
 {
-    if (save_locked(!locked) != ESP_OK) {
+    const bool wanted = !locked;
+    if (save(NVS_LOCK, &wanted, sizeof(wanted)) != ESP_OK) {
         beep(400, 500);
         return locked;
     }
-    locked = !locked;
+    locked = wanted;
     ESP_LOGI(TAG, "shaking %s", locked ? "locked" : "unlocked");
     beep(locked ? 2400 : 1600, 80);
     beep(locked ? 1600 : 2400, 80);
@@ -237,14 +251,16 @@ void app_main(void)
     ESP_ERROR_CHECK(codecraft_config_start());  /* also starts NVS */
     ESP_ERROR_CHECK(bsp_button_init(NULL, NULL));
     if (imu == ESP_OK) ESP_ERROR_CHECK_WITHOUT_ABORT(bsp_imu_start_sampling());
-    log_battery();
+    if (wake == BSP_WAKE_MOTION) s_report.shakes++;
+    update_report(wake == BSP_WAKE_RESET);
 
     snap_image_t photos[PHOTO_COUNT];
     const bool parsed = snap_pgm_parse(portrait_start, portrait_end - portrait_start, &photos[0]) &&
                         snap_pgm_parse(landscape_start, landscape_end - landscape_start, &photos[1]);
     ESP_ERROR_CHECK(parsed ? ESP_OK : ESP_ERR_INVALID_SIZE);
 
-    bool locked = load_locked();
+    bool locked = false;
+    if (!load(NVS_LOCK, &locked, sizeof(locked))) locked = false;
     ESP_LOGI(TAG, "standby, shaking %s", locked ? "locked" : "unlocked");
     if (wake == BSP_WAKE_MOTION) print_photo(&photos[s_photo]);
 
@@ -254,9 +270,11 @@ void app_main(void)
     for (;;) {
         const event_t event = wait_event(key, locked);
         key = (snap_press_t){0};
+        static const char *const EVENT_NAMES[] = {"timeout", "shake", "top key", "top key held", "down key"};
+        ESP_LOGI(TAG, "event: %s", EVENT_NAMES[event]);
+        s_report.shakes += event == EVENT_SHAKE;
         switch (event) {
         case EVENT_TIMEOUT:
-            start_sleep_record();
             sleep_now(locked, 0);
         case EVENT_KEY_LONG:
             locked = toggle_lock(locked);
