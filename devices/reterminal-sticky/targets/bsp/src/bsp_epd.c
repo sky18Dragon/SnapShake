@@ -30,6 +30,10 @@
  * protocol, refresh sequences and the portrait transpose are unchanged;
  * the reference epd_panel_t abstraction is dropped in favour of the plain
  * bsp_epd_* API, and a NULL `prev` forces a full refresh.
+ *
+ * SnapShake additions: controller identification (Seeed OSHW-reTerminal-Sticky
+ * epaper_panel.c, 53b67d8) and refresh sequences that keep the panel supply on
+ * (sticky-dino-game bsp_epd.c, f901305). Panel OTP waveforms only.
  */
 #include "bsp_epd.h"
 #include "bsp_pins.h"
@@ -56,12 +60,24 @@ static const char *TAG = "bsp_epd";
 #define EPD_CHUNK_BYTES (EPD_ROW_BYTES * EPD_CHUNK_ROWS)
 #define EPD_BUSY_TIMEOUT_MS 30000
 
+/* Command 0x22 update sequences. */
+#define EPD_SEQ_FULL         0xF7
+#define EPD_SEQ_FAST         0xFF  /* power up, fast refresh, power down */
+#define EPD_SEQ_FAST_HOLD    0xFC  /* same, supply stays on */
+#define EPD_SEQ_FAST_REPEAT  0x0C  /* supply on and waveform already loaded */
+#define EPD_SEQ_POWER_OFF    0x03
+
+#define EPD_CMD_CHIP_ID      0x70
+#define EPD_CHIP_ID_SSD2677  0x07
+#define EPD_ID_SPI_HZ        (2 * 1000 * 1000)
+
 static spi_device_handle_t s_spi;
 static uint8_t *s_chunk;
 static bool s_ready;
 static atomic_flag s_busy = ATOMIC_FLAG_INIT;
 static bool s_full_needed = true;
 static bool s_partial_prepared;
+static bool s_supply_on;
 
 static esp_err_t epd_write(bool data, const uint8_t *buf, size_t len)
 {
@@ -94,6 +110,22 @@ static esp_err_t epd_wait_idle(void)
         vTaskDelay(pdMS_TO_TICKS(10));
     }
     return ESP_OK;
+}
+
+static esp_err_t epd_run_sequence(uint8_t sequence)
+{
+    esp_err_t err = epd_cmd(0x22, &sequence, 1);
+    if (err == ESP_OK) err = epd_cmd(0x20, NULL, 0);
+    if (err == ESP_OK) err = epd_wait_idle();
+    return err;
+}
+
+static esp_err_t epd_supply_off(void)
+{
+    if (!s_supply_on) return ESP_OK;
+    s_supply_on = false;
+    s_partial_prepared = false;
+    return epd_run_sequence(EPD_SEQ_POWER_OFF);
 }
 
 static void ssd1677_transpose_rows(uint8_t *dst, const uint8_t *src,
@@ -170,6 +202,44 @@ static esp_err_t epd_gray4_frame(uint8_t cmd, const uint8_t *frame, int plane)
     return ESP_OK;
 }
 
+/* The panel answers on its data-in line, so the read needs a temporary
+ * three-wire device. BUSY idles high on the SSD2677 and low on the SSD1677,
+ * which catches an SSD2677 whose reply was missed. */
+static esp_err_t epd_identify(void)
+{
+    const spi_device_interface_config_t dev = {
+        .mode = 0,
+        .clock_speed_hz = EPD_ID_SPI_HZ,
+        .spics_io_num = BSP_PIN_EPD_CS,
+        .queue_size = 1,
+        .flags = SPI_DEVICE_HALFDUPLEX | SPI_DEVICE_3WIRE,
+    };
+    spi_device_handle_t reader;
+    esp_err_t err = spi_bus_add_device(EPD_HOST, &dev, &reader);
+    if (err != ESP_OK) return err;
+    spi_transaction_t cmd = {
+        .flags = SPI_TRANS_USE_TXDATA, .length = 8, .tx_data = {EPD_CMD_CHIP_ID},
+    };
+    spi_transaction_t reply = {.flags = SPI_TRANS_USE_RXDATA, .rxlength = 8};
+    err = gpio_set_level(BSP_PIN_EPD_RST, 0);
+    vTaskDelay(pdMS_TO_TICKS(50));  /* also lets the panel rail settle */
+    if (err == ESP_OK) err = gpio_set_level(BSP_PIN_EPD_RST, 1);
+    vTaskDelay(pdMS_TO_TICKS(10));
+    if (err == ESP_OK) err = gpio_set_level(BSP_PIN_EPD_DC, 0);
+    if (err == ESP_OK) err = spi_device_polling_transmit(reader, &cmd);
+    if (err == ESP_OK) err = gpio_set_level(BSP_PIN_EPD_DC, 1);
+    if (err == ESP_OK) err = spi_device_polling_transmit(reader, &reply);
+    esp_err_t removed = spi_bus_remove_device(reader);
+    if (err == ESP_OK) err = removed;
+    if (err != ESP_OK) return err;
+    vTaskDelay(pdMS_TO_TICKS(30));
+    const uint8_t id = reply.rx_data[0];
+    const int busy = gpio_get_level(BSP_PIN_EPD_BUSY);
+    const bool ssd2677 = id == EPD_CHIP_ID_SSD2677 || busy == 1;
+    ESP_LOGI(TAG, "panel id 0x%02X, busy %d: %s", id, busy, ssd2677 ? "SSD2677" : "SSD1677");
+    return ssd2677 ? ESP_ERR_NOT_SUPPORTED : ESP_OK;
+}
+
 static esp_err_t epd_init(void)
 {
     if (s_ready) return ESP_OK;
@@ -205,6 +275,7 @@ static esp_err_t epd_init(void)
     err = spi_bus_initialize(EPD_HOST, &bus, SPI_DMA_CH_AUTO);
     /* The shared bus is board-owned and must already match this configuration. */
     if (err == ESP_ERR_INVALID_STATE) err = ESP_OK;
+    if (err == ESP_OK) err = epd_identify();
     if (err == ESP_OK) err = spi_bus_add_device(EPD_HOST, &dev, &s_spi);
     if (err != ESP_OK) {
         free(s_chunk);
@@ -227,46 +298,49 @@ static esp_err_t ssd1677_set_window(void)
     return err;
 }
 
+/* Reset the controller and load the settings for a full or fast refresh. */
+static esp_err_t ssd1677_setup(bool full)
+{
+    esp_err_t err = gpio_set_level(BSP_PIN_EPD_RST, 0);
+    if (err == ESP_OK) {
+        vTaskDelay(pdMS_TO_TICKS(10));
+        err = gpio_set_level(BSP_PIN_EPD_RST, 1);
+    }
+    if (err == ESP_OK) {
+        vTaskDelay(pdMS_TO_TICKS(10));
+        err = epd_wait_idle();
+    }
+    if (err == ESP_OK && full) err = epd_cmd(0x12, NULL, 0);
+    if (err == ESP_OK && full) err = epd_wait_idle();
+    const uint8_t temp = 0x80, border = full ? 0x01 : 0x80;
+    const uint8_t softstart[] = {0xAE, 0xC7, 0xC3, 0xC0, 0x80};
+    const uint8_t driver[] = {(EPD_H - 1) & 0xFF, (EPD_H - 1) >> 8, 0x02};
+    const uint8_t entry = 0x03;
+    if (err == ESP_OK) err = epd_cmd(0x18, &temp, 1);
+    if (err == ESP_OK) err = epd_cmd(0x3C, &border, 1);
+    if (err == ESP_OK) err = epd_cmd(0x0C, softstart, sizeof(softstart));
+    if (err == ESP_OK) err = epd_cmd(0x01, driver, sizeof(driver));
+    if (err == ESP_OK) err = epd_cmd(0x11, &entry, 1);
+    if (err == ESP_OK) err = epd_wait_idle();
+    return err;
+}
+
 static esp_err_t epd_update(const uint8_t *frame, const uint8_t *prev, bool full)
 {
     if (!s_ready) return ESP_ERR_INVALID_STATE;
     if (!frame) return ESP_ERR_INVALID_ARG;
     if (!prev) { full = true; prev = frame; }
     full = full || s_full_needed;
-    esp_err_t err = gpio_set_level(BSP_PIN_EPD_EN, 1);
-    if (err == ESP_OK && (full || !s_partial_prepared)) {
-        err = gpio_set_level(BSP_PIN_EPD_RST, 0);
-        if (err == ESP_OK) {
-            vTaskDelay(pdMS_TO_TICKS(10));
-            err = gpio_set_level(BSP_PIN_EPD_RST, 1);
-        }
-        if (err == ESP_OK) {
-            vTaskDelay(pdMS_TO_TICKS(10));
-            err = epd_wait_idle();
-        }
-        if (err == ESP_OK && full) err = epd_cmd(0x12, NULL, 0);
-        if (err == ESP_OK && full) err = epd_wait_idle();
-        const uint8_t temp = 0x80, border = full ? 0x01 : 0x80;
-        const uint8_t softstart[] = {0xAE, 0xC7, 0xC3, 0xC0, 0x80};
-        const uint8_t driver[] = {(EPD_H - 1) & 0xFF, (EPD_H - 1) >> 8, 0x02};
-        const uint8_t entry = 0x03;
-        if (err == ESP_OK) err = epd_cmd(0x18, &temp, 1);
-        if (err == ESP_OK) err = epd_cmd(0x3C, &border, 1);
-        if (err == ESP_OK) err = epd_cmd(0x0C, softstart, sizeof(softstart));
-        if (err == ESP_OK) err = epd_cmd(0x01, driver, sizeof(driver));
-        if (err == ESP_OK) err = epd_cmd(0x11, &entry, 1);
-        if (err == ESP_OK) err = epd_wait_idle();
-    }
+    esp_err_t err = epd_supply_off();
+    if (err == ESP_OK) err = gpio_set_level(BSP_PIN_EPD_EN, 1);
+    if (err == ESP_OK && (full || !s_partial_prepared)) err = ssd1677_setup(full);
     if (err == ESP_OK) err = ssd1677_set_window();
     if (err == ESP_OK) err = epd_frame(0x26, full ? frame : prev);
     if (err == ESP_OK) err = epd_frame(0x24, frame);
     const uint8_t update_control[] = {0, 0};
     if (err == ESP_OK && !full) err = epd_cmd(0x21, update_control, sizeof(update_control));
-    uint8_t refresh = full ? 0xF7 : 0xFF;
-    if (err == ESP_OK) err = epd_cmd(0x22, &refresh, 1);
     int64_t start = esp_timer_get_time();
-    if (err == ESP_OK) err = epd_cmd(0x20, NULL, 0);
-    if (err == ESP_OK) err = epd_wait_idle();
+    if (err == ESP_OK) err = epd_run_sequence(full ? EPD_SEQ_FULL : EPD_SEQ_FAST);
     if (err == ESP_OK && !full) err = ssd1677_set_window();
     if (err == ESP_OK && !full) err = epd_frame(0x26, frame);
     if (err == ESP_OK && !full) err = epd_frame(0x24, frame);
@@ -281,11 +355,40 @@ static esp_err_t epd_update(const uint8_t *frame, const uint8_t *prev, bool full
     return ESP_OK;
 }
 
+static esp_err_t epd_sequence_step(const uint8_t *frame, const uint8_t *prev)
+{
+    if (!frame || !prev) return ESP_ERR_INVALID_ARG;
+    if (!s_ready || s_full_needed) return ESP_ERR_INVALID_STATE;
+    esp_err_t err = ESP_OK;
+    if (!s_partial_prepared) {
+        const uint8_t update_control[] = {0, 0};
+        err = ssd1677_setup(false);
+        if (err == ESP_OK) err = epd_cmd(0x21, update_control, sizeof(update_control));
+        if (err == ESP_OK) err = ssd1677_set_window();
+        if (err == ESP_OK) err = epd_frame(0x26, prev);
+    }
+    if (err == ESP_OK) err = ssd1677_set_window();
+    if (err == ESP_OK) err = epd_frame(0x24, frame);
+    if (err == ESP_OK) {
+        const uint8_t sequence = s_supply_on ? EPD_SEQ_FAST_REPEAT : EPD_SEQ_FAST_HOLD;
+        s_supply_on = true;  /* assume on even if the refresh then fails */
+        err = epd_run_sequence(sequence);
+    }
+    /* The next step compares against what is on the panel now. */
+    if (err == ESP_OK) err = ssd1677_set_window();
+    if (err == ESP_OK) err = epd_frame(0x26, frame);
+    s_full_needed = err != ESP_OK;
+    s_partial_prepared = err == ESP_OK;
+    if (err != ESP_OK) ESP_LOGE(TAG, "e-paper sequence step failed: %s", esp_err_to_name(err));
+    return err;
+}
+
 static esp_err_t epd_update_gray4(const uint8_t *frame)
 {
     if (!s_ready) return ESP_ERR_INVALID_STATE;
     if (!frame) return ESP_ERR_INVALID_ARG;
-    esp_err_t err = gpio_set_level(BSP_PIN_EPD_EN, 1);
+    esp_err_t err = epd_supply_off();
+    if (err == ESP_OK) err = gpio_set_level(BSP_PIN_EPD_EN, 1);
     if (err == ESP_OK) err = gpio_set_level(BSP_PIN_EPD_RST, 0);
     if (err == ESP_OK) {
         vTaskDelay(pdMS_TO_TICKS(10));
@@ -340,6 +443,22 @@ esp_err_t bsp_epd_update(const uint8_t *frame, const uint8_t *prev, bool full)
 {
     if (atomic_flag_test_and_set(&s_busy)) return ESP_ERR_INVALID_STATE;
     esp_err_t ret = epd_update(frame, prev, full);
+    atomic_flag_clear(&s_busy);
+    return ret;
+}
+
+esp_err_t bsp_epd_sequence_step(const uint8_t *frame, const uint8_t *prev)
+{
+    if (atomic_flag_test_and_set(&s_busy)) return ESP_ERR_INVALID_STATE;
+    esp_err_t ret = epd_sequence_step(frame, prev);
+    atomic_flag_clear(&s_busy);
+    return ret;
+}
+
+esp_err_t bsp_epd_sequence_end(void)
+{
+    if (atomic_flag_test_and_set(&s_busy)) return ESP_ERR_INVALID_STATE;
+    esp_err_t ret = epd_supply_off();
     atomic_flag_clear(&s_busy);
     return ret;
 }
