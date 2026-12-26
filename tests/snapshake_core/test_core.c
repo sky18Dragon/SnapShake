@@ -10,7 +10,7 @@ static int s_failures;
     printf("FAIL %s:%d %s: ", __FILE__, __LINE__, #cond); printf(__VA_ARGS__); puts(""); } } while (0)
 
 static const snap_develop_params_t PRESETS[] = {
-    {16, 100, 35, 1}, {12, 55, 45, 1}, {12, 20, 60, 1}, {12, 70, 80, 3}, {7, 80, 45, 1},
+    {14, 100, 35, 1}, {12, 55, 45, 1}, {12, 20, 60, 1}, {12, 70, 80, 3}, {7, 80, 45, 1},
     {1, 0, 0, 1}, {SNAP_STEPS_MAX, 150, 100, 6},
 };
 #define PRESET_COUNT (int)(sizeof(PRESETS) / sizeof(PRESETS[0]))

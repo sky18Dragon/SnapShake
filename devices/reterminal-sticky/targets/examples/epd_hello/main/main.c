@@ -37,7 +37,7 @@ static const struct {
     const char *name;
     snap_develop_params_t params;
 } PRESETS[] = {
-    {"soft",       {.steps = 16, .band_pct = 100, .grain_pct = 35, .grain_px = 1}},
+    {"soft",       {.steps = 14, .band_pct = 100, .grain_pct = 35, .grain_px = 1}},
     {"default",    {.steps = 12, .band_pct = 55,  .grain_pct = 45, .grain_px = 1}},
     {"pushing",    {.steps = 12, .band_pct = 20,  .grain_pct = 60, .grain_px = 1}},
     {"coarse",     {.steps = 12, .band_pct = 70,  .grain_pct = 80, .grain_px = 3}},
