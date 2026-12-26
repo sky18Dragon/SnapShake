@@ -19,6 +19,32 @@
 2. 写显影测试固件，测连续局刷的单步耗时和灰阶画质。烧录会覆盖 Sticky 现有固件，烧录前要先确认。
 3. 按方案第 5 节的阶段继续。
 
+## 构建
+
+需要 ESP-IDF 6.0.2 和 [CodeCraft CLI](https://github.com/Seeed-Solution/codecraft-ai-hardware) 0.5.1。构建不会烧录设备。
+
+```bash
+source tools/idf-env.sh
+```
+
+```bash
+codecraft lock-project . --toolchain
+```
+
+```bash
+codecraft build-project .
+```
+
+工程由 CodeCraft 的 `esp-idf/reterminal-sticky` 目标导出，目前的应用代码仍是官方 `epd_hello` 示例。开发规则见 [AGENTS.md](AGENTS.md)。
+
+## 分支
+
+| 分支 | 用途 |
+| --- | --- |
+| `main` | 已发布版本 |
+| `develop` | 集成分支 |
+| `feat/*`、`fix/*`、`chore/*`、`docs/*` | 从 `develop` 切出，构建和测试通过后合并回去 |
+
 ## 参考工程
 
 以下工程只读引用，不在其中改动：

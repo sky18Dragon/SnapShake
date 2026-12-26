@@ -1,0 +1,1 @@
+../../../skills/codecraft-development-device-test/SKILL.md
