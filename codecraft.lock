@@ -167,7 +167,7 @@
     "AGENTS.md": "9390946c814d7377c5835643c0e1947fee00f2d40c75b673f713ab98657a042e",
     "LICENSE": "0353a8ae950232a70f0379a4b8a10b661b2f3e3a598e9411332fc0d4f98947fa",
     "NOTICE": "edc1401d53b0851cc131a56e25aed2697c014a9609e0e616fdfd39780d4109a0",
-    "README.md": "779953a5062b9a8c6d30b66bd6ce1da4a39d6f31a8320743c54b98057d7a6c16",
+    "README.md": "52880a0bfdba7ac5eb20f4429e95f12b9990c4747baa92bac0c75fd9dc6b684b",
     "devices/reterminal-sticky/AGENTS.md": "9e2ef8410360136b22ab2b699dcd1d1e291db3d29917d31e064a8c3ecbc97863",
     "devices/reterminal-sticky/reference/add-information-page.md": "04ff4491e5244c58788426079206ab1ed20db8d3870b07bb987238e48c4f0b84",
     "devices/reterminal-sticky/reference/button-touch-navigation.md": "11dbdceeed5d2ab73b0543aa5bf4ea9e55a1e564026dc28a41292eb3e30a17eb",
@@ -197,7 +197,7 @@
     "devices/reterminal-sticky/targets/target.json": "ddf392ed41806ca3596c351a7fd2f8d16a0ceb419100f72ff096da20306ba878",
     "docs/development/application-workflow.md": "4d29cd892f2418cb79cc20973aa088d5a1b8d18abbd5d631568b677259f22b1e",
     "docs/development/esp-application-configuration.md": "330bb97c73d22f81527f50a217d564a8d8acaa2cbbe5090c60a6bccb4e9d2187",
-    "docs/需求计划.md": "8a6c697b3a27ecc54b96c6e0719e6c1dae888b25df6693067b0c78c549718aac",
+    "docs/需求计划.md": "850204d13516ec3ec96a74c55a738e3cf28841e742f6dbc6645715bbf1ffc2bb",
     "platforms/esp-idf/AGENTS.md": "a58421043252311fbe7bfa095df7ac45245f60dd01813a47a678d9d35b92ca1d",
     "platforms/esp-idf/cmake/bsp.cmake": "c7ddbc204cb3cb0cf57632dbb0488d1bbf3adc0cc9d923b3f71a9ee8c3d9ca68",
     "platforms/esp-idf/components/codecraft_config/CMakeLists.txt": "4be7a5b2257dcd019e5badead729b78be55e170808f9aabb7735b436713b22b4",
@@ -390,7 +390,7 @@
     "version": "ESP-IDF v6.0.2"
   },
   "schema_version": 4,
-  "source_digest": "aae40a473aeb1782880718e518f9845e40f644b5e13bd9992b029fd0d268145b",
+  "source_digest": "74ba9b65fd1671eeb3c9bda892feb1ba005cfe06c480ec481c0a6f2c288b4cda",
   "target": "esp-idf/reterminal-sticky",
   "variant": null
 }
