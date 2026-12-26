@@ -28,6 +28,7 @@ static const char *TAG = "snapshake";
 #define STANDBY_MS       30000
 #define REST_TIMEOUT_MS  10000
 #define KEY_SETTLE_MS    100   /* until the button task has a debounced level */
+#define MOVING_RETRY_S   5     /* being carried: arm again soon */
 #define PHOTO_COUNT      2
 #define NVS_SPACE        "snapshake"
 #define NVS_LOCKED       "locked"
@@ -73,10 +74,13 @@ static void beep(uint32_t hz, uint32_t ms)
 static _Noreturn void sleep_now(bool locked, uint32_t pause_s)
 {
     bool on_motion = !locked && pause_s == 0;
-    if (on_motion && bsp_imu_arm_wake() != ESP_OK) {
-        ESP_LOGE(TAG, "IMU not armed, trying again in %d s", SNAP_WAKE_PAUSE_S);
-        on_motion = false;
-        pause_s = SNAP_WAKE_PAUSE_S;
+    if (on_motion) {
+        const esp_err_t armed = bsp_imu_arm_wake();
+        on_motion = armed == ESP_OK;
+        if (!on_motion) {
+            pause_s = armed == ESP_ERR_TIMEOUT ? MOVING_RETRY_S : SNAP_WAKE_PAUSE_S;
+            ESP_LOGW(TAG, "IMU not armed (%s), trying again in %" PRIu32 " s", esp_err_to_name(armed), pause_s);
+        }
     }
     if (!on_motion) bsp_imu_stop();
     bsp_power_sleep(on_motion, pause_s);
@@ -228,6 +232,7 @@ void app_main(void)
     if (wake == BSP_WAKE_MOTION) require_shake();
     if (wake == BSP_WAKE_TIMER) sleep_now(false, 0);  /* the pause is over */
 
+    s_guard = (snap_wake_guard_t){0};  /* the user is here, forget false wake-ups */
     if (wake == BSP_WAKE_MOTION) beep(2000, 60);
     ESP_ERROR_CHECK(codecraft_config_start());  /* also starts NVS */
     ESP_ERROR_CHECK(bsp_button_init(NULL, NULL));

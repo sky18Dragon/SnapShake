@@ -10,6 +10,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "driver/gpio.h"
 #include "esp_check.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -20,6 +21,9 @@ static const char *TAG = "bsp_imu";
 #define IMU_ID           0x6A
 #define IMU_G_PER_LSB    0.000244f  /* 8 g range */
 #define IMU_SETTLE_MS    200        /* about five samples at 26 Hz */
+#define IMU_QUIET_MS     100        /* more than two samples at 26 Hz */
+#define IMU_RELEASE_MS   10
+#define IMU_ARM_TRIES    15
 
 #define REG_WHO_AM_I     0x0F
 #define REG_CTRL1_XL     0x10
@@ -66,6 +70,12 @@ static esp_err_t imu_apply(const setting_t *settings, size_t count)
 esp_err_t bsp_imu_init(void)
 {
     if (s_imu) return ESP_OK;
+    const gpio_config_t line = {
+        .pin_bit_mask = 1ULL << BSP_PIN_IMU_INT,
+        .mode = GPIO_MODE_INPUT,
+        .pull_up_en = GPIO_PULLUP_ENABLE,
+    };
+    ESP_RETURN_ON_ERROR(gpio_config(&line), TAG, "interrupt line");
     ESP_RETURN_ON_ERROR(bsp_i2c1_add(BSP_I2C_ADDR_IMU, &s_imu), TAG, "add");
     uint8_t id = 0;
     esp_err_t err = imu_read(REG_WHO_AM_I, &id, 1);
@@ -118,7 +128,6 @@ esp_err_t bsp_imu_stop(void)
 esp_err_t bsp_imu_arm_wake(void)
 {
     static const setting_t SETTINGS[] = {
-        {REG_MD1_CFG, 0},
         {REG_CTRL3_C, CTRL3_SHARED_INT},
         {REG_CTRL6_C, CTRL6_LOW_POWER},
         {REG_CTRL2_G, 0},
@@ -126,11 +135,21 @@ esp_err_t bsp_imu_arm_wake(void)
         {REG_WAKE_UP_DUR, 0},
         {REG_WAKE_UP_THS, WAKE_THRESHOLD},
         {REG_TAP_CFG, TAP_CFG_LATCHED},
+        {REG_MD1_CFG, MD1_WAKE_UP},
     };
-    static const setting_t ROUTE = {REG_MD1_CFG, MD1_WAKE_UP};
+    static const setting_t UNROUTE = {REG_MD1_CFG, 0};
     ESP_RETURN_ON_ERROR(imu_apply(SETTINGS, sizeof(SETTINGS) / sizeof(SETTINGS[0])), TAG, "arm");
     vTaskDelay(pdMS_TO_TICKS(IMU_SETTLE_MS));
-    bool ignored;
-    ESP_RETURN_ON_ERROR(bsp_imu_take_wake_event(&ignored), TAG, "clear");
-    return imu_apply(&ROUTE, 1);
+    /* Measured on a device: routing the interrupt often latches one false
+     * event on the axis that carries gravity. Clear it afterwards and leave
+     * the route alone, because routing again brings it back. */
+    for (int i = 0; i < IMU_ARM_TRIES; i++) {
+        bool ignored;
+        ESP_RETURN_ON_ERROR(bsp_imu_take_wake_event(&ignored), TAG, "clear");
+        vTaskDelay(pdMS_TO_TICKS(IMU_QUIET_MS));
+        if (gpio_get_level(BSP_PIN_IMU_INT)) return ESP_OK;
+    }
+    ESP_RETURN_ON_ERROR(imu_apply(&UNROUTE, 1), TAG, "unroute");
+    vTaskDelay(pdMS_TO_TICKS(IMU_RELEASE_MS));
+    return gpio_get_level(BSP_PIN_IMU_INT) ? ESP_ERR_TIMEOUT : ESP_ERR_INVALID_STATE;
 }

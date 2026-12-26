@@ -29,9 +29,8 @@ bsp_wake_t bsp_power_wake_source(void);
 
 /* Switch off display, touch, microphone and microSD, keep the rail latched
  * and enter deep sleep. Waits for the top key to be released first. The key
- * always wakes; motion only if `on_motion` and the interrupt line is idle,
- * otherwise a stuck line would wake the chip forever. timer_s 0 = no timer;
- * a busy line adds a ten-minute timer so motion wake-up can be retried. */
+ * always wakes, a low interrupt line only if `on_motion`; a line that is
+ * already low wakes at once, so arm the IMU first. timer_s 0 = no timer. */
 _Noreturn void bsp_power_sleep(bool on_motion, uint32_t timer_s);
 
 #ifdef __cplusplus

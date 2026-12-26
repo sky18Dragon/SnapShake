@@ -29,8 +29,10 @@ esp_err_t bsp_imu_read(float *x, float *y, float *z);
 /* Power the accelerometer down, interrupt off. */
 esp_err_t bsp_imu_stop(void);
 
-/* Low-power motion detection on the interrupt line, for deep sleep. Takes
- * about 0.2 s while the motion filter settles. */
+/* Low-power motion detection on the interrupt line, for deep sleep. Returns
+ * once the line has stayed idle for 0.1 s, after about 0.3 s when at rest.
+ * ESP_ERR_TIMEOUT: still moving after about 2 s. ESP_ERR_INVALID_STATE:
+ * another chip holds the shared line low. Detection is off after an error. */
 esp_err_t bsp_imu_arm_wake(void);
 
 #ifdef __cplusplus
