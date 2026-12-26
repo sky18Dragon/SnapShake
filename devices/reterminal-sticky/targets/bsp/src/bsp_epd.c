@@ -59,6 +59,7 @@ static const char *TAG = "bsp_epd";
 #define EPD_CHUNK_ROWS  40
 #define EPD_CHUNK_BYTES (EPD_ROW_BYTES * EPD_CHUNK_ROWS)
 #define EPD_BUSY_TIMEOUT_MS 30000
+#define EPD_RESET_ATTEMPTS  3
 
 /* Command 0x22 update sequences. */
 #define EPD_SEQ_FULL         0xF7
@@ -110,6 +111,22 @@ static esp_err_t epd_wait_idle(void)
         vTaskDelay(pdMS_TO_TICKS(10));
     }
     return ESP_OK;
+}
+
+/* A controller that misses commands still lets refreshes "finish" without
+ * driving the panel. BUSY going high right after the reset command proves it
+ * is listening; retry in case this task was held up past the busy pulse. */
+static esp_err_t epd_soft_reset(void)
+{
+    for (int i = 0; i < EPD_RESET_ATTEMPTS; i++) {
+        esp_err_t err = epd_cmd(0x12, NULL, 0);
+        if (err != ESP_OK) return err;
+        const bool answered = gpio_get_level(BSP_PIN_EPD_BUSY) == 1;
+        err = epd_wait_idle();
+        if (err != ESP_OK || answered) return err;
+    }
+    ESP_LOGE(TAG, "panel ignores commands");
+    return ESP_ERR_INVALID_RESPONSE;
 }
 
 static esp_err_t epd_run_sequence(uint8_t sequence)
@@ -244,7 +261,8 @@ static esp_err_t epd_init(void)
 {
     if (s_ready) return ESP_OK;
     const gpio_config_t out = {
-        .pin_bit_mask = 1ULL << BSP_PIN_EPD_DC | 1ULL << BSP_PIN_EPD_RST | 1ULL << BSP_PIN_EPD_EN,
+        .pin_bit_mask = 1ULL << BSP_PIN_EPD_DC | 1ULL << BSP_PIN_EPD_RST | 1ULL << BSP_PIN_EPD_EN |
+                        1ULL << BSP_PIN_SD_CS,
         .mode = GPIO_MODE_OUTPUT,
     };
     const gpio_config_t busy = {
@@ -252,6 +270,9 @@ static esp_err_t epd_init(void)
         .mode = GPIO_MODE_INPUT,
     };
     esp_err_t err = gpio_config(&out);
+    /* Deselect the microSD slot on the shared bus. Measured on a device: with
+     * this pin floating the panel misses commands and never refreshes. */
+    if (err == ESP_OK) err = gpio_set_level(BSP_PIN_SD_CS, 1);
     if (err == ESP_OK) err = gpio_config(&busy);
     if (err == ESP_OK) err = gpio_set_level(BSP_PIN_EPD_EN, 1);
     if (err == ESP_OK) err = gpio_set_level(BSP_PIN_EPD_RST, 1);
@@ -310,8 +331,7 @@ static esp_err_t ssd1677_setup(bool full)
         vTaskDelay(pdMS_TO_TICKS(10));
         err = epd_wait_idle();
     }
-    if (err == ESP_OK && full) err = epd_cmd(0x12, NULL, 0);
-    if (err == ESP_OK && full) err = epd_wait_idle();
+    if (err == ESP_OK && full) err = epd_soft_reset();
     const uint8_t temp = 0x80, border = full ? 0x01 : 0x80;
     const uint8_t softstart[] = {0xAE, 0xC7, 0xC3, 0xC0, 0x80};
     const uint8_t driver[] = {(EPD_H - 1) & 0xFF, (EPD_H - 1) >> 8, 0x02};
@@ -398,8 +418,7 @@ static esp_err_t epd_update_gray4(const uint8_t *frame)
         vTaskDelay(pdMS_TO_TICKS(10));
         err = epd_wait_idle();
     }
-    if (err == ESP_OK) err = epd_cmd(0x12, NULL, 0);
-    if (err == ESP_OK) err = epd_wait_idle();
+    if (err == ESP_OK) err = epd_soft_reset();
     const uint8_t temp = 0x80, border = 0x00;
     const uint8_t softstart[] = {0xAE, 0xC7, 0xC3, 0xC0, 0x80};
     const uint8_t driver[] = {(EPD_H - 1) & 0xFF, (EPD_H - 1) >> 8, 0x02};

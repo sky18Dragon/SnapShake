@@ -15,7 +15,7 @@ static struct {
     int level[64];
     uint8_t id, cmd, sequence;
     int idle_busy;
-    bool stuck, supply, waveform;
+    bool stuck, supply, waveform, deaf, resetting;
     uint8_t ram24[BSP_EPD_FRAME_BYTES], ram26[BSP_EPD_FRAME_BYTES], image[BSP_EPD_FRAME_BYTES];
     size_t pos;
     uint8_t log[32];
@@ -27,7 +27,10 @@ int64_t esp_timer_get_time(void) { return P.now += 1000000; }
 
 int gpio_get_level(int pin)
 {
-    return pin == BSP_PIN_EPD_BUSY ? P.stuck || P.idle_busy : P.level[pin];
+    if (pin != BSP_PIN_EPD_BUSY) return P.level[pin];
+    const bool resetting = P.resetting;
+    P.resetting = false;  /* one busy pulse per soft reset */
+    return P.stuck || P.idle_busy || resetting;
 }
 
 esp_err_t gpio_set_level(int pin, uint32_t level)
@@ -76,6 +79,7 @@ static void run_sequence(void)
 
 esp_err_t spi_device_polling_transmit(spi_device_handle_t dev, spi_transaction_t *t)
 {
+    CHECK(P.level[BSP_PIN_SD_CS] == 1);  /* microSD must be deselected on the shared bus */
     if (t->flags & SPI_TRANS_USE_RXDATA) {
         CHECK(dev->flags == (SPI_DEVICE_HALFDUPLEX | SPI_DEVICE_3WIRE));
         CHECK(P.cmd == 0x70 && P.level[BSP_PIN_EPD_DC] == 1);
@@ -88,6 +92,7 @@ esp_err_t spi_device_polling_transmit(spi_device_handle_t dev, spi_transaction_t
         P.cmd = tx[0];
         P.pos = 0;
         CHECK(P.cmd != 0x32);  /* custom waveforms are forbidden */
+        if (P.cmd == 0x12) P.resetting = !P.deaf;
         if (P.cmd == 0x20) run_sequence();
         return ESP_OK;
     }
@@ -176,6 +181,18 @@ static void test_timeout(void)
     CHECK(log_is("F7 FC 0C 03 F7"));
 }
 
+static void test_deaf(void)
+{
+    CHECK(bsp_epd_init() == ESP_OK);
+    P.deaf = true;
+    CHECK(bsp_epd_update(s_frame, NULL, true) == ESP_ERR_INVALID_RESPONSE);
+    CHECK(bsp_epd_update_gray4(s_gray) == ESP_ERR_INVALID_RESPONSE);
+    CHECK(P.log_len == 0);
+    P.deaf = false;
+    start_white();
+    CHECK(panel_shows(s_frame));
+}
+
 static void test_unsupported(void)
 {
     CHECK(bsp_epd_init() == ESP_ERR_NOT_SUPPORTED && P.devices == 0);
@@ -192,6 +209,7 @@ int main(int argc, char **argv)
     if (!strcmp(name, "play")) test_play();
     else if (!strcmp(name, "forgotten_end")) test_forgotten_end();
     else if (!strcmp(name, "timeout")) test_timeout();
+    else if (!strcmp(name, "deaf")) test_deaf();
     else if (!strcmp(name, "ssd2677_id")) { P.id = 0x07; test_unsupported(); }
     else if (!strcmp(name, "ssd2677_busy")) { P.idle_busy = 1; test_unsupported(); }
     else return 2;
