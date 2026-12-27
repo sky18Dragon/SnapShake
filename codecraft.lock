@@ -690,7 +690,10 @@
     "docs/evidence/2026-12-27-protect/before.log": "ec9494a2f91ec5c9149366b4c74062febface1fbc378ba15d1d65b71cc7cc24b",
     "docs/evidence/2026-12-27-protect/flash.log": "ef519c4410f8107a901537f58a807773792a9fb51d1aa638287e09a7737537dd",
     "docs/evidence/2026-12-27-protect/serial.log": "734b75d09afb59e230700f668b4e91ed9ff634ed3727272516f8016a0073e129",
-    "docs/真机测试记录.md": "e3b29d11e21c047dc33340bd9274f2d46ae938658107efd6f67d86efb5319639",
+    "docs/evidence/2026-12-27-recovery/before.log": "80f2ebc759cf904712f7aa48207ff09ddf770dbd3e4da12ffd99f36cd88e432a",
+    "docs/evidence/2026-12-27-recovery/flash.log": "22a1b3e28f42069edfc2675088f39c644dcaab62cf5c96b890c3a8c56de252bd",
+    "docs/evidence/2026-12-27-recovery/serial.log": "63895a31d7d770c1539e562b16591acbbdeae5648110979045153d65ce56ad95",
+    "docs/真机测试记录.md": "046e3efd331e15f271b0dd5823814aabcc642d4d96ae23d4704b5d391d27b1c8",
     "docs/需求计划.md": "c9f07694512fb655f05b69d4ade945fdcc43cbbba5c243c72351ff03416eb170",
     "platforms/esp-idf/AGENTS.md": "a58421043252311fbe7bfa095df7ac45245f60dd01813a47a678d9d35b92ca1d",
     "platforms/esp-idf/cmake/bsp.cmake": "c7ddbc204cb3cb0cf57632dbb0488d1bbf3adc0cc9d923b3f71a9ee8c3d9ca68",
@@ -906,7 +909,7 @@
     "version": "ESP-IDF v6.0.2"
   },
   "schema_version": 4,
-  "source_digest": "827fdbd3b7d320925f8c81c8899a4b3530c45b8bea5aaed6e41038e731be21f7",
+  "source_digest": "46cf5ba0f2992b4fe6ae2ea664dc8b68f4f350d0bb0968630ac0e617c65b9b7c",
   "target": "esp-idf/reterminal-sticky",
   "variant": null
 }
