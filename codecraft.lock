@@ -520,7 +520,7 @@
     "LICENSES/MIT-furble.txt": "1a2c7b6a902049bd08835ac38d5a0d79e81e9d8b2ea214a403f2b908a9208373",
     "LICENSES/OFL-1.1-NotoSansSC.txt": "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2",
     "NOTICE": "324b5b4918fc24c9b2e803c3c85bb030b2820b2b2005ac59f5efd55a4d041556",
-    "README.md": "abc5629508a6c557d103cb2e93a5c6d178b144c667250f03bf7dab7a1962923c",
+    "README.md": "ffffb197942d110fa68409cfc37706ea07e94d8bb1742734c55d8b7df7ca5d62",
     "devices/reterminal-sticky/AGENTS.md": "9e2ef8410360136b22ab2b699dcd1d1e291db3d29917d31e064a8c3ecbc97863",
     "devices/reterminal-sticky/reference/add-information-page.md": "04ff4491e5244c58788426079206ab1ed20db8d3870b07bb987238e48c4f0b84",
     "devices/reterminal-sticky/reference/button-touch-navigation.md": "11dbdceeed5d2ab73b0543aa5bf4ea9e55a1e564026dc28a41292eb3e30a17eb",
@@ -671,7 +671,10 @@
     "devices/reterminal-sticky/targets/target.json": "315c14c8f752b49035b3b17aec092c040b1472f54c2ee5127e189a66d86533db",
     "docs/development/application-workflow.md": "4d29cd892f2418cb79cc20973aa088d5a1b8d18abbd5d631568b677259f22b1e",
     "docs/development/esp-application-configuration.md": "330bb97c73d22f81527f50a217d564a8d8acaa2cbbe5090c60a6bccb4e9d2187",
-    "docs/真机测试记录.md": "29c897f0afb801b97eba5f73662a6fdeb1a69b6d5b0dc8e92d7cc370bbff5a12",
+    "docs/evidence/2026-12-27-city-print/before.log": "407a75348d0d5a2d6b3fc3aa83b2d944c3a7b314a56b9ce720bc897e95e8ee59",
+    "docs/evidence/2026-12-27-city-print/flash.log": "603876d004652cadcb0e6e3e049dc8048663116d17ca2a5f97884a9b7e7c1ddd",
+    "docs/evidence/2026-12-27-city-print/p4.log": "daf40b9ec834b0854bb8d5cfc9f5f8f9808e4c65138063bfa0f87f18310c512f",
+    "docs/真机测试记录.md": "56e85b91fa4177f36578f84c070ccf14c2b692d01368da5743bb04f43ebf9c73",
     "docs/需求计划.md": "a4b0ad6ae96e4be4792c6ebd278d5d3a0dc39f9f91264ef6a5b0b97798df94c2",
     "platforms/esp-idf/AGENTS.md": "a58421043252311fbe7bfa095df7ac45245f60dd01813a47a678d9d35b92ca1d",
     "platforms/esp-idf/cmake/bsp.cmake": "c7ddbc204cb3cb0cf57632dbb0488d1bbf3adc0cc9d923b3f71a9ee8c3d9ca68",
@@ -711,7 +714,7 @@
     "tools/idf-env.sh": "c379d54dfa16dbc81ac2839e0720d711720ed127440a0b4170463c3695d12d2f",
     "tools/photo_to_pgm.swift": "e5ce86cec824b78bd9cf8596429e6b83f72770050efd985834597b3fa1f3c0d6",
     "tools/print_bitmaps.py": "ff8030f23d6329a03a2f529719faaaca6550ea49e567d2150d9727d06ac895de",
-    "方案.md": "b415405a2c2d582da33f0e1de30afb1e2db73d15dce1eabd05b409642e7290db"
+    "方案.md": "cf77381a8a3c5c928c44d630465dc57886fdca444d6054409b7314aa39845c16"
   },
   "origin": {
     "cli": {
@@ -880,7 +883,7 @@
     "version": "ESP-IDF v6.0.2"
   },
   "schema_version": 4,
-  "source_digest": "262522783cc7da5061b978ba8a2da133e3f52b6e07a687de6ccb0f3cce08a64d",
+  "source_digest": "8edf235322b9afdddd3680a625f8fb841ef6bcb06f81e11d223246d9a28ee5e4",
   "target": "esp-idf/reterminal-sticky",
   "variant": null
 }
