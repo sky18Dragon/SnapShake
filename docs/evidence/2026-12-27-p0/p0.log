@@ -1,0 +1,104 @@
+2026-12-27T09:59:54.535 ESP-ROM:esp32s3-20210327
+2026-12-27T09:59:54.556 rst:0x1 (POWERON),boot:0xa (SPI_FAST_FLASH_BOOT)
+2026-12-27T09:59:54.918 I (364) esp_psram: Found 8MB PSRAM device
+2026-12-27T09:59:54.918 I (367) esp_psram: Speed: 80MHz
+2026-12-27T09:59:55.055 I (387) app_init: Application information:
+2026-12-27T09:59:55.055 I (390) app_init: Project name:     epd_hello
+2026-12-27T09:59:55.055 I (395) app_init: App version:      aaa7811
+2026-12-27T09:59:55.056 I (398) app_init: Compile time:     Dec 27 2026 09:57:10
+2026-12-27T09:59:55.056 I (403) app_init: ELF file SHA256:  8cc5f4bec...
+2026-12-27T09:59:55.056 I (408) app_init: ESP-IDF:          v6.0.2
+2026-12-27T09:59:55.057 I (451) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator
+2026-12-27T09:59:55.058 W (464) spi_flash: Detected size(32768k) larger than the size in the binary image header(16384k). Using the size in the binary image header.
+2026-12-27T09:59:55.138 I (608) snapshake: started by reset
+2026-12-27T09:59:55.177 I (628) snapshake: battery 4187 mV, 0.0 mA, 750.0 of 750.0 mAh
+2026-12-27T09:59:55.177 I (628) snapshake: before this reset: 586 s, used 0.0 mAh, 0 shakes, 8 false wake-ups, 1 pauses
+2026-12-27T10:00:25.268 I (30738) snapshake: event: timeout
+2026-12-27T10:00:25.630 I (31098) bsp_power: sleep, shake wake-up on
+2026-12-27T10:01:59.715 ESP-ROM:esp32s3-20210327
+2026-12-27T10:01:59.738 rst:0x5 (DSLEEP),boot:0xa (SPI_FAST_FLASH_BOOT)
+2026-12-27T10:01:59.819 I (86) esp_psram: Found 8MB PSRAM device
+2026-12-27T10:01:59.820 I (88) esp_psram: Speed: 80MHz
+2026-12-27T10:01:59.960 I (108) app_init: Application information:
+2026-12-27T10:01:59.960 I (112) app_init: Project name:     epd_hello
+2026-12-27T10:01:59.960 I (116) app_init: App version:      aaa7811
+2026-12-27T10:01:59.961 I (120) app_init: Compile time:     Dec 27 2026 09:57:10
+2026-12-27T10:01:59.961 I (125) app_init: ELF file SHA256:  8cc5f4bec...
+2026-12-27T10:01:59.961 I (129) app_init: ESP-IDF:          v6.0.2
+2026-12-27T10:01:59.962 I (172) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator
+2026-12-27T10:01:59.963 W (185) spi_flash: Detected size(32768k) larger than the size in the binary image header(16384k). Using the size in the binary image header.
+2026-12-27T10:01:59.964 I (229) snapshake: started by motion
+2026-12-27T10:02:01.167 I (1449) snapshake: not a shake: 1 swings, largest 1.8 g
+2026-12-27T10:02:01.168 I (1449) snapshake: false wake-up, back to sleep
+2026-12-27T10:02:01.521 I (1809) bsp_power: sleep, shake wake-up on
+2026-12-27T10:02:04.922 ESP-ROM:esp32s3-20210327
+2026-12-27T10:02:04.945 rst:0x5 (DSLEEP),boot:0xa (SPI_FAST_FLASH_BOOT)
+2026-12-27T10:02:05.034 I (86) esp_psram: Found 8MB PSRAM device
+2026-12-27T10:02:05.035 I (88) esp_psram: Speed: 80MHz
+2026-12-27T10:02:05.167 I (108) app_init: Application information:
+2026-12-27T10:02:05.168 I (112) app_init: Project name:     epd_hello
+2026-12-27T10:02:05.168 I (116) app_init: App version:      aaa7811
+2026-12-27T10:02:05.170 I (120) app_init: Compile time:     Dec 27 2026 09:57:10
+2026-12-27T10:02:05.170 I (125) app_init: ELF file SHA256:  8cc5f4bec...
+2026-12-27T10:02:05.170 I (129) app_init: ESP-IDF:          v6.0.2
+2026-12-27T10:02:05.172 I (172) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator
+2026-12-27T10:02:05.172 W (185) spi_flash: Detected size(32768k) larger than the size in the binary image header(16384k). Using the size in the binary image header.
+2026-12-27T10:02:05.174 I (229) snapshake: started by key
+2026-12-27T10:02:05.190 I (259) snapshake: battery 4196 mV, 40.3 mA, 750.0 of 750.0 mAh
+2026-12-27T10:02:05.191 I (259) snapshake: since reset: 130 s, used 0.0 mAh, 0 shakes, 1 false wake-ups, 0 pauses
+2026-12-27T10:02:07.096 I (2179) snapshake: event: lock
+2026-12-27T10:02:07.112 I (2189) snapshake: shaking locked
+2026-12-27T10:02:07.198 I (2279) bsp_epd: panel id 0xFF, busy 0: SSD1677
+2026-12-27T10:02:08.013 I (3089) bsp_epd: e-paper partial refresh in 662 ms
+2026-12-27T10:02:13.932 I (9009) bsp_epd: e-paper partial refresh in 662 ms
+2026-12-27T10:02:17.046 I (12129) snapshake: event: lock
+2026-12-27T10:02:17.058 I (12139) snapshake: shaking unlocked
+2026-12-27T10:02:17.873 I (12949) bsp_epd: e-paper partial refresh in 662 ms
+2026-12-27T10:02:23.883 I (18959) bsp_epd: e-paper partial refresh in 662 ms
+2026-12-27T10:02:27.506 I (22589) snapshake: event: lock
+2026-12-27T10:02:27.518 I (22599) snapshake: shaking locked
+2026-12-27T10:02:28.333 I (23409) bsp_epd: e-paper partial refresh in 662 ms
+2026-12-27T10:02:34.343 I (29419) bsp_epd: e-paper partial refresh in 662 ms
+2026-12-27T10:02:42.326 I (37409) snapshake: event: pair
+2026-12-27T10:02:43.143 I (38219) bsp_epd: e-paper partial refresh in 662 ms
+2026-12-27T10:02:46.153 I (41229) bsp_epd: e-paper partial refresh in 668 ms
+2026-12-27T10:02:54.204 W (49279) camera_link: connect: BLE lost during security: camera not answering
+2026-12-27T10:02:54.205 I (49279) snapshake: pairing: camera not found
+2026-12-27T10:02:56.003 I (51079) bsp_epd: e-paper partial refresh in 662 ms
+2026-12-27T10:03:09.889 I (64969) bsp_epd: e-paper partial refresh in 664 ms
+2026-12-27T10:03:14.849 W (69929) camera_link: connect: BLE lost during security
+2026-12-27T10:03:15.683 I (70759) bsp_epd: e-paper partial refresh in 670 ms
+2026-12-27T10:03:18.267 I (73339) snapshake: pairing: ok
+2026-12-27T10:03:19.083 I (74159) bsp_epd: e-paper partial refresh in 666 ms
+2026-12-27T10:03:25.098 I (80179) bsp_epd: e-paper partial refresh in 667 ms
+2026-12-27T10:03:30.826 I (85909) snapshake: event: pair
+2026-12-27T10:03:31.649 I (86729) bsp_epd: e-paper partial refresh in 667 ms
+2026-12-27T10:03:33.313 I (88389) bsp_epd: e-paper partial refresh in 671 ms
+2026-12-27T10:03:39.313 I (94389) bsp_epd: e-paper partial refresh in 671 ms
+2026-12-27T10:04:01.567 I (116649) snapshake: event: top key
+2026-12-27T10:04:02.471 I (117529) bsp_epd: e-paper partial refresh in 665 ms
+2026-12-27T10:04:07.525 I (122599) camera_link: photo list 1253 ms
+2026-12-27T10:04:08.024 I (123089) camera_link: camera hotspot off
+2026-12-27T10:04:08.024 I (123089) camera_link: ok: Bluetooth 0 ms, hotspot 4641 ms, photo 1644 ms, off 96 ms
+2026-12-27T10:04:08.122 I (123199) photo: 720x480, 56555 bytes, orientation 6
+2026-12-27T10:04:08.349 I (123429) bsp_epd: e-paper partial refresh in 666 ms
+2026-12-27T10:04:09.685 I (124759) show: prepared 432x648 in 1333 ms
+2026-12-27T10:04:10.173 I (125249) bsp_epd: e-paper full refresh in 1656 ms
+2026-12-27T10:04:10.857 I (125929) show: step 1/12: 681 ms (render 17 ms), 14111 px
+2026-12-27T10:04:11.387 I (126459) show: step 2/12: 527 ms (render 16 ms), 14219 px
+2026-12-27T10:04:11.917 I (126989) show: step 3/12: 528 ms (render 17 ms), 14259 px
+2026-12-27T10:04:12.447 I (127519) show: step 4/12: 528 ms (render 16 ms), 14183 px
+2026-12-27T10:04:12.978 I (128049) show: step 5/12: 528 ms (render 17 ms), 14218 px
+2026-12-27T10:04:13.507 I (128579) show: step 6/12: 528 ms (render 16 ms), 14034 px
+2026-12-27T10:04:14.038 I (129109) show: step 7/12: 528 ms (render 16 ms), 14321 px
+2026-12-27T10:04:14.569 I (129639) show: step 8/12: 527 ms (render 16 ms), 14037 px
+2026-12-27T10:04:15.097 I (130169) show: step 9/12: 528 ms (render 16 ms), 14387 px
+2026-12-27T10:04:15.629 I (130699) show: step 10/12: 528 ms (render 17 ms), 14141 px
+2026-12-27T10:04:16.157 I (131229) show: step 11/12: 528 ms (render 17 ms), 14053 px
+2026-12-27T10:04:16.696 I (131759) show: step 12/12: 528 ms (render 16 ms), 14242 px
+2026-12-27T10:04:16.697 I (131769) show: develop: 6514 ms, average 542 ms, slowest 681 ms
+2026-12-27T10:04:17.868 I (132949) snapshake: at rest after 1018 ms
+2026-12-27T10:04:19.270 I (134349) bsp_epd: e-paper gray4 refresh in 1220 ms
+2026-12-27T10:04:19.278 I (134359) snapshake: print: ESP_OK
+2026-12-27T10:04:49.527 I (164599) snapshake: event: timeout
+2026-12-27T10:04:49.618 I (164699) bsp_power: sleep, shake wake-up off
