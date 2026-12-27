@@ -54,7 +54,7 @@ typedef struct {
     uint32_t pauses;
 } report_t;
 
-static bool s_has_print, s_locked, s_replacing, s_low;
+static bool s_has_print, s_locked, s_replacing;
 static snap_caption_t s_status;
 static uint32_t s_clear_after, s_changed_at;
 static atomic_bool s_cancel;
@@ -78,6 +78,7 @@ static bool read_accel(snap_accel_t *a)
 static void beep(uint32_t hz, uint32_t ms)
 {
     if (bsp_buzzer_tone(hz, ms) != ESP_OK) ESP_LOGW(TAG, "buzzer failed");
+    else ESP_LOGI(TAG, "tone %" PRIu32 " Hz, %" PRIu32 " ms", hz, ms);
 }
 
 /* Results differ in rhythm, not in pitch. */
@@ -212,18 +213,20 @@ static void load_display(void)
 
 static void feedback(snap_caption_t status, uint32_t timeout)
 {
+    /* Even an all-white mono frame outside the notice can fade a gray print.
+     * Keep the panel idle, including on errors, lock changes and timeout. */
+    if (s_has_print) return;
     s_status = status;
     s_clear_after = timeout;
     s_changed_at = now_ms();
-    if (s_has_print) show_caption(status, s_notice);
-    else show_intro(status);
+    show_intro(status);
 }
 
 static void restore(void)
 {
-    if (s_has_print) feedback(s_low ? SNAP_CAPTION_BATTERY_ICON : SNAP_CAPTION_NONE, 0);
-    else feedback(!camera_link_paired() ? SNAP_CAPTION_NONE :
-                  s_locked ? SNAP_CAPTION_LOCKED : SNAP_CAPTION_PAIRED, 0);
+    if (!s_has_print)
+        feedback(!camera_link_paired() ? SNAP_CAPTION_NONE :
+                 s_locked ? SNAP_CAPTION_LOCKED : SNAP_CAPTION_PAIRED, 0);
 }
 
 static void pause_feedback(bool pause)
@@ -294,7 +297,8 @@ static void wait_for_rest(void)
         snap_accel_t a;
         still = read_accel(&a) && snap_rest_update(&rest, a, now_ms());
         if (!still && !hinted && now_ms() - start >= REST_HINT_MS) {
-            feedback(SNAP_CAPTION_REST, 0);
+            /* The new print is still monochrome. Fixing replaces this hint. */
+            show_caption(SNAP_CAPTION_REST, s_notice);
             hinted = true;
         }
         vTaskDelay(pdMS_TO_TICKS(SAMPLE_MS));
@@ -307,6 +311,7 @@ static void progress(camera_progress_t stage)
     switch (stage) {
     case CAMERA_PROGRESS_CONFIRM:
         feedback(s_replacing ? SNAP_CAPTION_SWAP_CONFIRM : SNAP_CAPTION_PAIRING, 0);
+        if (s_has_print) beep_ok();
         break;
     case CAMERA_PROGRESS_WAIT: feedback(SNAP_CAPTION_WAITING, 0); break;
     case CAMERA_PROGRESS_DOWNLOAD: feedback(SNAP_CAPTION_FETCHING, 0); break;
@@ -338,6 +343,7 @@ static void pair_camera(bool replace)
     s_replacing = replace;
     if (replace) {
         feedback(SNAP_CAPTION_SWAP, 0);
+        if (s_has_print) beep_times(1, 250);
         if (!choose(BSP_BUTTON_UP)) goto cancel;
     }
     for (;;) {
@@ -369,7 +375,10 @@ static void pair_camera(bool replace)
         if (!choose(BSP_BUTTON_AI)) break;
     }
 cancel:
-    if (replace) feedback(SNAP_CAPTION_KEPT, FEEDBACK_MS);
+    if (replace) {
+        feedback(SNAP_CAPTION_KEPT, FEEDBACK_MS);
+        if (s_has_print) beep(1600, 250);
+    }
     else restore();
 }
 
@@ -418,6 +427,7 @@ static void print_newest(void)
     camera_link_photo_t photo;
     char printed[CAMERA_LINK_NAME_BYTES] = "";
     if (!load(NVS_PRINTED, printed, sizeof(printed))) printed[0] = '\0';
+    ESP_LOGI(TAG, "fetch: %s", s_has_print ? "protect print" : "first print");
     feedback(SNAP_CAPTION_CONNECTING, 0);
     const camera_link_result_t fetched = camera_link_fetch(printed, &photo, progress);
     if (fetched != CAMERA_LINK_OK) {
@@ -439,11 +449,9 @@ static void print_newest(void)
 static bool battery_low(void)
 {
     bsp_gauge_t gauge;
-    s_low = false;
     if (bsp_gauge_read(&gauge) != ESP_OK) return false;
     if (gauge.voltage_mv >= LOW_BATTERY_MV || gauge.current_ma10 > 0) return false;
     ESP_LOGW(TAG, "battery low: %d mV", gauge.voltage_mv);
-    s_low = true;
     feedback(SNAP_CAPTION_LOW_BATTERY, 0);
     beep_low_battery();
     return true;
@@ -494,7 +502,6 @@ void app_main(void)
         s_report.shakes += event == EVENT_SHAKE;
         switch (event) {
         case EVENT_TIMEOUT:
-            if (s_has_print && s_status != SNAP_CAPTION_NONE && s_status != SNAP_CAPTION_BATTERY_ICON) restore();
             sleep_now(s_locked || !paired, 0);
         case EVENT_LOCK:
             if (paired) toggle_lock();
