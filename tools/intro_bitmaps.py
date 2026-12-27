@@ -36,11 +36,13 @@ pages = {
     "SEARCH": ("正在寻找相机", "请保持相机蓝牙开启", "按下键取消"),
     "PAIRING": ("找到 GR IV", "请在相机上确认配对", "按下键取消"),
     "PAIRED": ("配对成功", "拍一张，摇一摇", "听到短响即可停手"),
-    "PAIR_MISSING": ("没有找到相机", "检查蓝牙，靠近相机", "按顶键重试"),
+    "PAIR_MISSING": ("没有找到相机", "开启蓝牙，断开手机连接", "按顶键重试"),
     "PAIR_REJECTED": ("配对未完成", "在相机上确认配对", "按顶键重试"),
     "PAIR_TIMEOUT": ("确认超时", "请保持相机开启", "按顶键重试"),
     "FAILED": ("取片中断", "请保持相机开启", "按顶键重试"),
-    "NOT_FOUND": ("请检查蓝牙", "确认相机已开机", "按顶键重试"),
+    "NOT_FOUND": ("请检查蓝牙", "靠近相机，断开手机连接", "按顶键重试"),
+    "CAMERA_OFF": ("请打开相机", "等待相机启动完成", "按顶键重试"),
+    "SAVE_FAILED": ("保存失败", "请保持设备供电", "按顶键重试"),
     "NO_JPEG": ("未找到 JPEG", "请拍一张 JPEG 或 RAW + JPEG", "按顶键重试"),
     "LOW_BATTERY": ("电量低", "请给 Sticky 充电", "充电后按顶键重试"),
     "INVALID": ("请重新配对", "先按住下键，再按住顶键 3 秒", "上键确认，下键取消"),
@@ -52,9 +54,11 @@ pages = {
 for key in ("SWAP_SEARCH", "SWAP_CONFIRM"):
     pages[key] = ("搜索新相机" if key == "SWAP_SEARCH" else "请在新相机确认", "请保持相机蓝牙开启", "按下键取消")
 for key in ("CONNECTING", "FETCHING", "WAITING"):
-    pages[key] = (dict(CAPTIONS)[key], "请保持相机开启", "听到短响即可停手")
+    pages[key] = (dict(CAPTIONS)[key], "等相机写卡完成" if key == "WAITING" else "请保持相机开启", "按下键取消")
 for key in ("CHANGED", "KEPT", "UNLOCKED"):
     pages[key] = (dict(CAPTIONS)[key], "拍一张，摇一摇", "听到短响即可停手")
+for key in ("PAIR_MISSING", "PAIR_REJECTED", "PAIR_TIMEOUT"):
+    pages[key] = (*pages[key][:2], "顶键重试，下键返回")
 
 svg = (root / "gr_iv.svg").read_text().replace("#e4e5db", "white").replace("#23241f", "black")
 png = subprocess.check_output(["rsvg-convert", "-b", "white", "-"], input=svg.encode())

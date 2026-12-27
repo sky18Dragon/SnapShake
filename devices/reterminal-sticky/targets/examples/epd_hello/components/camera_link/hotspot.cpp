@@ -36,6 +36,7 @@ esp_netif_t *s_netif;
 bool s_ready;    // network interface and event handlers, once per boot
 bool s_driver;   // Wi-Fi driver, only while in use
 bool s_started;
+bool s_stopping;  // stop accepted, waiting for the network stack to detach
 std::atomic<uint8_t> s_reason {0};
 
 uint32_t nowMs() {
@@ -98,13 +99,13 @@ bool startRadio() {
 }
 
 // Channel the hotspot is seen on, or 0.
-uint8_t findChannel(const std::string &ssid) {
+uint8_t findChannel(const std::string &ssid, uint32_t budget, bool (*cancelled)()) {
   std::string name = ssid;  // the scan config takes a mutable pointer
   wifi_scan_config_t scan = {};
   scan.ssid = reinterpret_cast<uint8_t *>(name.data());
   scan.channel_bitmap.ghz_2_channels = kLikelyChannels;
   const uint32_t start = nowMs();
-  while (nowMs() - start < kLookMs) {
+  while (!cancelled() && nowMs() - start < std::min(kLookMs, budget)) {
     wifi_ap_record_t found = {};
     uint16_t count = 1;
     if (!ok(esp_wifi_scan_start(&scan, true), "scan")
@@ -134,9 +135,10 @@ bool startJoin(const SnapBadge::WlanCredentials &credentials, uint8_t channel) {
   return ok(err, "config") && ok(esp_wifi_connect(), "connect");
 }
 
-bool waitForAddress(const SnapBadge::WlanCredentials &credentials, uint32_t limitMs) {
+bool waitForAddress(const SnapBadge::WlanCredentials &credentials, uint32_t limitMs, bool (*cancelled)()) {
   const uint32_t start = nowMs();
-  const uint8_t channel = findChannel(credentials.ssid);
+  const uint8_t channel = findChannel(credentials.ssid, limitMs, cancelled);
+  if (cancelled() || nowMs() - start >= limitMs) return false;
   bool hinted = channel != 0;
   xEventGroupClearBits(s_events, kGotIp | kDisconnected);
   if (!startJoin(credentials, channel)) {
@@ -146,6 +148,7 @@ bool waitForAddress(const SnapBadge::WlanCredentials &credentials, uint32_t limi
   while (nowMs() - start < limitMs) {
     const EventBits_t bits = xEventGroupWaitBits(s_events, kGotIp | kDisconnected, pdTRUE, pdFALSE,
                                                  pdMS_TO_TICKS(kRetryMs));
+    if (cancelled()) return false;
     if (bits & kGotIp) {
       ESP_LOGI(TAG, "joined in %lu ms, %d retries", static_cast<unsigned long>(nowMs() - start), retries);
       return true;
@@ -159,6 +162,7 @@ bool waitForAddress(const SnapBadge::WlanCredentials &credentials, uint32_t limi
     } else if ((bits & kDisconnected) && retries < kRetryLimit) {
       retries++;
       vTaskDelay(pdMS_TO_TICKS(kRetryMs));
+      if (cancelled() || nowMs() - start >= limitMs) return false;
       ok(esp_wifi_connect(), "retry");
     }
   }
@@ -168,12 +172,17 @@ bool waitForAddress(const SnapBadge::WlanCredentials &credentials, uint32_t limi
 
 }  // namespace
 
-bool join(const SnapBadge::WlanCredentials &credentials, uint32_t limitMs) {
+bool join(const SnapBadge::WlanCredentials &credentials, uint32_t limitMs, bool (*cancelled)()) {
   if (!credentials.valid || credentials.ssid.empty()) {
     ESP_LOGE(TAG, "no credentials");
     return false;
   }
-  if (prepareNetwork() && startRadio() && waitForAddress(credentials, limitMs)) {
+  if (!limitMs || cancelled()) return false;
+  if (s_stopping || s_started) {
+    leave();
+    if (s_stopping || s_started) return false;
+  }
+  if (prepareNetwork() && startRadio() && waitForAddress(credentials, limitMs, cancelled)) {
     return true;
   }
   leave();
@@ -181,19 +190,28 @@ bool join(const SnapBadge::WlanCredentials &credentials, uint32_t limitMs) {
 }
 
 void leave() {
-  bool stopped = true;
   if (s_started) {
-    esp_wifi_disconnect();
+    // Drain a pending disconnect before wiping the station configuration.
+    xEventGroupClearBits(s_events, kDisconnected);
+    if (esp_wifi_disconnect() == ESP_OK)
+      xEventGroupWaitBits(s_events, kDisconnected, pdTRUE, pdFALSE, pdMS_TO_TICKS(kRetryMs));
     wifi_config_t empty = {};
     ok(esp_wifi_set_config(WIFI_IF_STA, &empty), "wipe");
     xEventGroupClearBits(s_events, kStopped);
-    ok(esp_wifi_stop(), "stop");
+    if (!ok(esp_wifi_stop(), "stop")) return;
+    s_started = false;
+    s_stopping = true;
+  }
+  if (s_stopping) {
     // lwIP still sends through the driver until the interface is down;
     // releasing the driver earlier crashes (SnapBadge D-098).
-    stopped = xEventGroupWaitBits(s_events, kStopped, pdTRUE, pdFALSE, pdMS_TO_TICKS(kStopWaitMs)) & kStopped;
-    s_started = false;
+    if (!(xEventGroupWaitBits(s_events, kStopped, pdTRUE, pdFALSE, pdMS_TO_TICKS(kStopWaitMs)) & kStopped)) {
+      ESP_LOGW(TAG, "station stop pending");
+      return;
+    }
+    s_stopping = false;
   }
-  if (s_driver && stopped) {
+  if (s_driver) {
     s_driver = !ok(esp_wifi_deinit(), "release");
   }
 }

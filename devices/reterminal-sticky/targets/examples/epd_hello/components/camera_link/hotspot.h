@@ -12,7 +12,7 @@
 namespace snapshake::hotspot {
 
 // Blocks for up to about limitMs. On failure everything is released again.
-bool join(const SnapBadge::WlanCredentials &credentials, uint32_t limitMs);
+bool join(const SnapBadge::WlanCredentials &credentials, uint32_t limitMs, bool (*cancelled)());
 // Leave, wipe the credentials and stop the radio. Safe without a join.
 void leave();
 

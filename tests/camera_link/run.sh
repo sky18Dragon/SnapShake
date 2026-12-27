@@ -17,3 +17,13 @@ c++ -std=c++20 -g -Wall -Wextra -Werror -fsanitize=address,undefined \
     "$components/camera_link/photo_info.cpp" "$components/geo/PlaceTable.cpp" \
     "$root/tests/camera_link/test_photo_info.cpp" -o "$out/test_photo_info"
 "$out/test_photo_info"
+
+# Exercise the real station lifecycle with deterministic Wi-Fi events.
+mkdir -p "$out/freertos"
+for header in esp_event esp_log esp_netif esp_timer esp_wifi freertos/FreeRTOS freertos/event_groups freertos/task; do
+    echo '#include "wifi_stubs.h"' > "$out/$header.h"
+done
+c++ -std=c++20 -g -Wall -Wextra -Werror -fsanitize=address,undefined \
+    -I "$out" -I "$root/tests/camera_link" -I "$components/camera_link" -I "$components/camera" \
+    "$components/camera_link/hotspot.cpp" "$root/tests/camera_link/test_hotspot.cpp" -o "$out/test_hotspot"
+"$out/test_hotspot"

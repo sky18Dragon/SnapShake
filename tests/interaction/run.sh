@@ -16,6 +16,8 @@ cc -std=c11 -g -Wall -Wextra -Werror -fsanitize=address,undefined \
     -I "$app/components/camera_link/include" -I "$core/include" \
     "$app/main/main.c" "$core/src/snap_motion.c" "$root/tests/interaction/test.c" -lm -o "$out/controller"
 for scenario in guide pair cancel timeout offline download retry shake_lock low swap abort expire swap_retry swap_cancel \
-                interrupted invalid jpeg guard swap_legacy duplicate motion legacy decode_error first_repeat first_error; do
+                interrupted invalid jpeg guard swap_legacy duplicate motion legacy decode_error first_repeat first_error \
+                first_off first_missing first_invalid pair_missing pair_reject pair_save cancel_wait first_cancel \
+                cancel_late cancel_decode cancel_retry charging recharge combo_abort busy_key locked_key; do
     "$out/controller" "$scenario"
 done

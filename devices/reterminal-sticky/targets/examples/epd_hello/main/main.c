@@ -95,6 +95,7 @@ static void beep_done(void) { beep_times(2, 60); }
 static void beep_no_new(void) { beep_times(1, 600); }
 static void beep_low_battery(void) { beep_times(2, 600); }
 static void beep_failed(void) { beep_times(3, 250); }
+static void beep_cancel(void) { beep(1600, 250); }
 
 /* ---- Sleep ---- */
 
@@ -271,7 +272,10 @@ static event_t wait_event(snap_keys_t *keys, bool paired)
         if (!paired && cancelled() && (s_status == SNAP_CAPTION_PAIR_TIMEOUT ||
                                        s_status == SNAP_CAPTION_PAIR_MISSING ||
                                        s_status == SNAP_CAPTION_PAIR_REJECTED ||
-                                       s_status == SNAP_CAPTION_SAVE_FAILED)) restore();
+                                       s_status == SNAP_CAPTION_SAVE_FAILED)) {
+            restore();
+            beep_cancel();
+        }
         const bool top = bsp_button_pressed(BSP_BUTTON_AI);
         const bool down = bsp_button_pressed(BSP_BUTTON_DOWN);
         switch (snap_keys_update(keys, top, down, now)) {
@@ -332,7 +336,7 @@ static bool choose(bsp_button_id_t yes)
         bool down = bsp_button_pressed(BSP_BUTTON_DOWN);
         if (!top && !down && !up) released = true;
         if (released && down) return false;
-        if (released && (yes == BSP_BUTTON_UP ? up : top)) return true;
+        if (released && (yes == BSP_BUTTON_UP ? up && !top : top && !up)) return true;
         vTaskDelay(pdMS_TO_TICKS(SAMPLE_MS));
     }
     return false;
@@ -343,8 +347,10 @@ static void pair_camera(bool replace)
     s_replacing = replace;
     if (replace) {
         feedback(SNAP_CAPTION_SWAP, 0);
+        ESP_LOGI(TAG, "replace: awaiting confirmation");
         if (s_has_print) beep_times(1, 250);
         if (!choose(BSP_BUTTON_UP)) goto cancel;
+        ESP_LOGI(TAG, "replace: confirmed");
     }
     for (;;) {
         if (battery_low()) return;
@@ -372,21 +378,22 @@ static void pair_camera(bool replace)
             return;
         }
         feedback(SNAP_CAPTION_PAIR_FAILED, 0);
+        ESP_LOGI(TAG, "replace: top to retry, down to cancel");
         if (!choose(BSP_BUTTON_AI)) break;
     }
 cancel:
     if (replace) {
         feedback(SNAP_CAPTION_KEPT, FEEDBACK_MS);
-        if (s_has_print) beep(1600, 250);
+    } else {
+        restore();
     }
-    else restore();
+    ESP_LOGI(TAG, "pairing cancelled, selection unchanged");
+    beep_cancel();
 }
 
-static esp_err_t develop_photo(const camera_link_photo_t *photo)
+static esp_err_t develop_photo(const camera_link_photo_t *photo, const snap_image_t *image)
 {
-    snap_image_t image;
-    ESP_RETURN_ON_ERROR(photo_decode(photo->jpeg, photo->length, &photo->metadata, &image), TAG, "decode");
-    const snap_notice_t area = snap_notice_area(&image, &photo->metadata);
+    const snap_notice_t area = snap_notice_area(image, &photo->metadata);
     const bool moving = area.right != s_notice.right || area.y != s_notice.y ||
                         area.wide != s_notice.wide || area.version != s_notice.version;
     if (moving) {
@@ -397,7 +404,7 @@ static esp_err_t develop_photo(const camera_link_photo_t *photo)
         s_notice = pending;
         s_has_print = true;
     }
-    ESP_RETURN_ON_ERROR(show_develop(&image, &photo->metadata), TAG, "develop");
+    ESP_RETURN_ON_ERROR(show_develop(image, &photo->metadata), TAG, "develop");
     s_notice = area;
     if (moving) ESP_ERROR_CHECK_WITHOUT_ABORT(save(NVS_NOTICE, &area, sizeof(area)));
     wait_for_rest();
@@ -418,7 +425,19 @@ static void report_failure(camera_link_result_t result)
     const unsigned i = (unsigned)result;
     feedback(i < sizeof(TEXTS) / sizeof(*TEXTS) && TEXTS[i] ? TEXTS[i] : SNAP_CAPTION_FAILED, 0);
     if (result == CAMERA_LINK_NO_NEW) beep_no_new();
-    else beep_failed();
+    else if (result == CAMERA_LINK_BOND_REJECTED || result == CAMERA_LINK_NOT_PAIRED) {
+        // Three falling notes distinguish pairing recovery from a retry.
+        beep(2400, 250);
+        beep(2000, 250);
+        beep(1600, 250);
+    } else beep_failed();
+}
+
+static void cancel_fetch(void)
+{
+    ESP_LOGI(TAG, "fetch cancelled before display");
+    restore();
+    beep_cancel();
 }
 
 /* The panel keeps the old photo until the new one is decoded. */
@@ -429,12 +448,23 @@ static void print_newest(void)
     if (!load(NVS_PRINTED, printed, sizeof(printed))) printed[0] = '\0';
     ESP_LOGI(TAG, "fetch: %s", s_has_print ? "protect print" : "first print");
     feedback(SNAP_CAPTION_CONNECTING, 0);
-    const camera_link_result_t fetched = camera_link_fetch(printed, &photo, progress);
+    const camera_link_result_t fetched = camera_link_fetch(printed, &photo, progress, cancelled);
+    if (fetched == CAMERA_LINK_CANCELLED || cancelled()) {
+        cancel_fetch();
+        return;
+    }
     if (fetched != CAMERA_LINK_OK) {
+        ESP_LOGI(TAG, "fetch result: %s", camera_link_result_name(fetched));
         report_failure(fetched);
         return;
     }
-    const esp_err_t err = develop_photo(&photo);
+    snap_image_t image;
+    const esp_err_t decoded = photo_decode(photo.jpeg, photo.length, &photo.metadata, &image);
+    if (cancelled()) {
+        cancel_fetch();
+        return;
+    }
+    const esp_err_t err = decoded == ESP_OK ? develop_photo(&photo, &image) : decoded;
     ESP_LOGI(TAG, "print: %s", esp_err_to_name(err));
     if (err != ESP_OK) {
         report_failure(CAMERA_LINK_FAILED);
@@ -473,7 +503,7 @@ void app_main(void)
     }
 
     s_guard = (snap_wake_guard_t){0};
-    if (wake == BSP_WAKE_MOTION) beep_ok();
+
     ESP_ERROR_CHECK(codecraft_config_start());
     load_display();
     ESP_ERROR_CHECK(bsp_button_init(button_edge, NULL));
@@ -488,9 +518,13 @@ void app_main(void)
         s_paused = false;
         restore();
     }
-    if (wake == BSP_WAKE_MOTION && paired && !battery_low()) print_newest();
-
     snap_keys_t keys = {.top = {.down = wake == BSP_WAKE_KEY}};
+    if (wake == BSP_WAKE_MOTION && paired && !s_locked && !battery_low()) {
+        beep_ok();
+        print_newest();
+        keys.consumed = bsp_button_pressed(BSP_BUTTON_AI) || bsp_button_pressed(BSP_BUTTON_DOWN);
+    }
+
     vTaskDelay(pdMS_TO_TICKS(KEY_SETTLE_MS));
     /* Include startup time when both buttons are already down at wake. */
     if (wake == BSP_WAKE_KEY && bsp_button_pressed(BSP_BUTTON_AI) && bsp_button_pressed(BSP_BUTTON_DOWN))
@@ -520,9 +554,13 @@ void app_main(void)
                 pair_camera(false);
                 paired = camera_link_paired();
             } else if (!battery_low()) {
+                atomic_store(&s_cancel, false);
                 beep_ok();
                 print_newest();
             }
+            // A key held during a blocking fetch is not a new press.
+            if (bsp_button_pressed(BSP_BUTTON_AI) || bsp_button_pressed(BSP_BUTTON_DOWN))
+                keys = (snap_keys_t){.consumed = true};
             break;
         }
     }
