@@ -37,7 +37,9 @@ inline size_t endOfString(std::string_view json, size_t start) {
 
 // False without a JPEG or if the text is cut off. The highest folder and file
 // name win: the file number restarts in the next folder.
-inline bool newestInList(std::string_view json, SnapBadge::CameraPhoto &out) {
+inline bool newestInList(std::string_view json, SnapBadge::CameraPhoto &out, bool *empty = nullptr) {
+  if (empty) *empty = false;
+  bool dirs = false;
   std::string_view key, dir;
   std::pair<std::string_view, std::string_view> best;  // folder, file
   int depth = 0;
@@ -59,6 +61,15 @@ inline bool newestInList(std::string_view json, SnapBadge::CameraPhoto &out) {
     const size_t next = json.find_first_not_of(" \t\r\n", end + 1);
     if (next != std::string_view::npos && json[next] == ':') {
       key = text;
+      if (depth == 1 && text == "errCode") {
+        const auto start = json.find_first_not_of(" \t\r\n", next + 1);
+        if (start == std::string_view::npos || json.substr(start, 3) != "200" ||
+            json.find_first_of(" \t\r\n,}", start + 3) != start + 3) return false;
+      }
+      if (depth == 1 && text == "dirs") {
+        const auto start = json.find_first_not_of(" \t\r\n", next + 1);
+        dirs = start != std::string_view::npos && json[start] == '[';
+      }
     } else if (key == "name") {
       dir = text;
     } else if (key == "files" && isJpeg(text)) {
@@ -68,7 +79,9 @@ inline bool newestInList(std::string_view json, SnapBadge::CameraPhoto &out) {
       best = std::max(best, {dir, text});
     }
   }
-  if (depth != 0 || best.second.empty()) {
+  if (depth != 0 || !dirs) return false;
+  if (best.second.empty()) {
+    if (empty) *empty = true;
     return false;
   }
   out.dir = best.first;

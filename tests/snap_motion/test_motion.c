@@ -154,6 +154,29 @@ static void test_press(void)
     check_press(6000, 0, 1);
 }
 
+static void test_keys(void)
+{
+    snap_keys_t k = {.top = {.down = true}};  /* wake already released */
+    CHECK(snap_keys_update(&k, false, false, 100) == SNAP_KEY_TOP, "lost wake press");
+    k = (snap_keys_t){.top = {.down = true}};
+    for (unsigned i = 100; i < 3100; i += 10)
+        CHECK(snap_keys_update(&k, true, true, i) == SNAP_KEY_NONE, "combo fired at %u", i);
+    CHECK(snap_keys_update(&k, true, true, 3100) == SNAP_KEY_SWAP, "swap");
+    CHECK(snap_keys_update(&k, true, false, 5400) == SNAP_KEY_NONE, "lock from combo");
+    CHECK(snap_keys_update(&k, false, false, 5500) == SNAP_KEY_NONE, "print from combo");
+    CHECK(snap_keys_update(&k, true, false, 6000) == SNAP_KEY_NONE, "top");
+    CHECK(snap_keys_update(&k, true, false, 8000) == SNAP_KEY_LOCK, "lock");
+    CHECK(snap_keys_update(&k, false, false, 8030) == SNAP_KEY_NONE, "lock release");
+    for (int release = 0; release < 2; ++release) {
+        CHECK(snap_keys_update(&k, false, true, 9000) == SNAP_KEY_NONE, "down");
+        CHECK(snap_keys_update(&k, true, true, 9100) == SNAP_KEY_NONE, "combo start");
+        CHECK(snap_keys_update(&k, release, !release, 12099) == SNAP_KEY_NONE, "early release");
+        CHECK(snap_keys_update(&k, false, false, 13000) == SNAP_KEY_NONE, "leaked event");
+    }
+    CHECK(snap_keys_update(&k, true, false, 14000) == SNAP_KEY_NONE, "next press");
+    CHECK(snap_keys_update(&k, false, false, 14100) == SNAP_KEY_TOP, "next release");
+}
+
 int main(void)
 {
     srand(1);
@@ -164,6 +187,7 @@ int main(void)
     test_rest();
     test_wake_guard();
     test_press();
+    test_keys();
     puts(s_failures ? "FAILED" : "PASSED");
     return s_failures != 0;
 }

@@ -377,6 +377,27 @@ static void test_optional_fields(void)
     puts("4 ratios x 4 rotations, 8 label combinations x 4 layouts passed");
 }
 
+static void test_intro(const char *dir)
+{
+    static uint8_t frame[SNAP_MONO_BYTES], guide[SNAP_MONO_BYTES];
+    snap_intro_frame(SNAP_CAPTION_NONE, guide);
+    for (int c = SNAP_CAPTION_NONE; c < SNAP_CAPTION_COUNT; ++c) {
+        snap_intro_frame(c, frame);
+        CHECK(!memcmp(guide + 190 * 60, frame + 190 * 60, 160 * 60), "camera changed %d", c);
+        CHECK(!c || memcmp(guide + 455 * 60, frame + 455 * 60, 190 * 60), "missing prompt %d", c);
+        for (int y = 0; y < 800; ++y)
+            CHECK(frame[y * 60] == 255 && frame[y * 60 + 59] == 255, "intro margin %d", c);
+        if (!dir) continue;
+        char path[512];
+        snprintf(path, sizeof(path), "%s/intro_%02d.pbm", dir, c);
+        FILE *f = fopen(path, "wb");
+        if (!f) continue;
+        fprintf(f, "P4\n480 800\n");
+        for (int i = 0; i < SNAP_MONO_BYTES; ++i) fputc(frame[i] ^ 255, f);
+        fclose(f);
+    }
+}
+
 int main(int argc, char **argv)
 {
     static uint8_t file[2][SNAP_PHOTO_PIXELS + 64];
@@ -394,6 +415,7 @@ int main(int argc, char **argv)
         test_print(&img, NAMES[n], argc > 3 ? argv[3] : NULL);
         test_pgm_errors(file[n], len);
     }
+    test_intro(argc > 3 ? argv[3] : NULL);
     test_fit();
     test_aspects();
     test_optional_fields();

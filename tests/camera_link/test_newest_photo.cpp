@@ -96,6 +96,27 @@ void testList() {
 
 int main() {
   testList();
+  {
+    bool empty;
+    SnapBadge::CameraPhoto photo;
+    CHECK(!newestInList(listJson({{"100RICOH", {"R0000001.DNG"}}}), photo, &empty) && empty);
+    CHECK(!newestInList(listJson({}), photo, &empty) && empty);
+    CHECK(!newestInList("{\"dirs\":[", photo, &empty) && !empty);
+    CHECK(!newestInList("{\"errCode\":500}", photo, &empty) && !empty);
+    CHECK(!newestInList(R"({"errCode":503,"dirs":[]})", photo, &empty) && !empty);
+    for (int after : {0, 3, 100}) {
+      int read = 0, prompts = 0;
+      uint32_t clock = 0;
+      const auto result = waitForNewest([&](SnapBadge::CameraPhoto &out) {
+        out = {};
+        if (read++ >= after) out = {"100RICOH", "A.JPG"};
+        return true;
+      }, "", kLimitMs, [&] { return clock; }, [&](uint32_t ms) { clock += ms; },
+      photo, [&] { ++prompts; });
+      CHECK(prompts == (after ? 1 : 0));
+      CHECK(result == (after == 100 ? Newest::NoJpeg : Newest::Found));
+    }
+  }
   std::string name;
   {
     FakeCamera camera;

@@ -112,8 +112,30 @@ typedef enum {
     SNAP_CAPTION_PAIRING,
     SNAP_CAPTION_PAIRED,
     SNAP_CAPTION_PAIR_FAILED,
+    SNAP_CAPTION_CONNECTING,
+    SNAP_CAPTION_WAITING,
+    SNAP_CAPTION_NO_JPEG,
+    SNAP_CAPTION_INVALID,
+    SNAP_CAPTION_LOCKED,
+    SNAP_CAPTION_UNLOCKED,
+    SNAP_CAPTION_PAUSED,
+    SNAP_CAPTION_REST,
+    SNAP_CAPTION_SWAP,
+    SNAP_CAPTION_SEARCH,
+    SNAP_CAPTION_SWAP_SEARCH,
+    SNAP_CAPTION_SWAP_CONFIRM,
+    SNAP_CAPTION_CHANGED,
+    SNAP_CAPTION_KEPT,
+    SNAP_CAPTION_BATTERY_ICON,
+    SNAP_CAPTION_PAIR_MISSING,
+    SNAP_CAPTION_PAIR_TIMEOUT,
+    SNAP_CAPTION_PAIR_REJECTED,
+    SNAP_CAPTION_SAVE_FAILED,
     SNAP_CAPTION_COUNT,
 } snap_caption_t;
+
+/* First-use page, only when there is no print. NONE is the three-step guide. */
+void snap_intro_frame(snap_caption_t status, uint8_t *frame);
 
 void snap_notice_frames(snap_notice_t area, snap_caption_t caption, uint8_t *frame, uint8_t *prev);
 

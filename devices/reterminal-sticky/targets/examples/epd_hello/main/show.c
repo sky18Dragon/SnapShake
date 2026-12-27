@@ -1,5 +1,6 @@
 #include "show.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 #include "bsp_epd.h"
@@ -36,6 +37,7 @@ typedef esp_err_t (*refresh_t)(void);
 
 static buffers_t s_buffers;
 static bool s_ready;
+static bool s_intro;
 static SemaphoreHandle_t s_done;
 static bool s_running;
 static refresh_t s_refresh;
@@ -56,7 +58,17 @@ static esp_err_t allocate(void)
     b->tones = heap_caps_malloc(SNAP_PHOTO_PIXELS, MALLOC_CAP_SPIRAM);
     b->work = heap_caps_malloc(sizeof(snap_work_t), MALLOC_CAP_INTERNAL);
     const bool ok = b->mono && b->previous && b->gray4 && b->plan && b->tones && b->work;
-    return ok ? ESP_OK : ESP_ERR_NO_MEM;
+    if (!ok) {
+        free(b->mono);
+        free(b->previous);
+        free(b->gray4);
+        free(b->plan);
+        free(b->tones);
+        free(b->work);
+        *b = (buffers_t){0};
+        return ESP_ERR_NO_MEM;
+    }
+    return ESP_OK;
 }
 
 /* Buffers and panel, on first use. */
@@ -65,7 +77,7 @@ static esp_err_t ready(void)
     if (s_ready) return ESP_OK;
     if (!s_done) s_done = xSemaphoreCreateBinary();
     ESP_RETURN_ON_FALSE(s_done, ESP_ERR_NO_MEM, TAG, "semaphore");
-    if (!s_buffers.mono) ESP_RETURN_ON_ERROR(allocate(), TAG, "buffers");
+    if (!s_buffers.work) ESP_RETURN_ON_ERROR(allocate(), TAG, "buffers");
     ESP_RETURN_ON_ERROR(bsp_epd_init(), TAG, "display");
     s_ready = true;
     return ESP_OK;
@@ -141,6 +153,7 @@ esp_err_t show_develop(const snap_image_t *photo, const snap_metadata_t *meta)
     show_wait();
     ESP_RETURN_ON_FALSE(snap_image_valid(photo), ESP_ERR_INVALID_ARG, TAG, "photo");
     ESP_RETURN_ON_ERROR(ready(), TAG, "not ready");
+    s_intro = false;
     memset(s_buffers.mono, 0xFF, SNAP_MONO_BYTES);
     start_refresh(clear_panel);  /* takes about as long as preparing the photo */
     const esp_err_t prepared = prepare(photo, meta);
@@ -159,10 +172,23 @@ esp_err_t show_fix(void)
     return bsp_epd_update_gray4(s_buffers.gray4);
 }
 
+void show_intro(snap_caption_t status)
+{
+    show_wait();
+    if (ready() != ESP_OK) return;
+    const bool partial = s_intro && s_result == ESP_OK;
+    if (partial) memcpy(s_buffers.previous, s_buffers.mono, SNAP_MONO_BYTES);
+    snap_intro_frame(status, s_buffers.mono);
+    s_intro = true;
+    if (partial && !memcmp(s_buffers.previous, s_buffers.mono, SNAP_MONO_BYTES)) return;
+    start_refresh(partial ? draw_caption : clear_panel);
+}
+
 void show_caption(snap_caption_t caption, snap_notice_t area)
 {
     show_wait();
     if (area.version > 1 || ready() != ESP_OK) return;  /* logged there; captions are not essential */
+    s_intro = false;
     snap_notice_frames(area, caption, s_buffers.mono, s_buffers.previous);
     start_refresh(draw_caption);
 }

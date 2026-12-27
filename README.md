@@ -13,19 +13,21 @@
 
 ## 当前状态
 
+本轮 P0 交互改动待真机验收。首次启动且屏上没有照片时，按插画下方三步操作。配对成功不会自动取旧片。换机请先按住下键，再按住灰色顶键 3 秒，松开两键后按上键确认或下键取消。详见[操作和验收步骤](docs/P0交互.md)。
+
 2026-12-26：开发环境和工程骨架已就绪，里程碑 1（显影）已完成并在真机上确认，里程碑 2（摇晃与休眠）基本操作已在真机上通过，唤醒率、走路误触发和深睡耗电没有测。里程碑 3（取片）基本操作已在真机上通过：配对、回连、取片、方向，以及没有新照片、相机关机和中途断开的处理。次数没有达到计划里的 20 次。里程碑 4（文字提示、提速、低电量）主要情况已在真机上通过。发布 `v0.1.0` 前还缺的验证见测试记录末尾。实测数据见 [真机测试记录](docs/真机测试记录.md)。
 
 | 操作 | 作用 |
 | --- | --- |
 | 摇一摇，或短按顶键 | 从相机取最新一张 JPEG 并显影。还没配对时，短按顶键开始配对 |
 | 长按顶键 2 s | 锁定或解锁摇晃。声音由高到低是锁定，由低到高是解锁 |
-| 同时按住上、下键 3 s | 重新配对相机 |
+| 先按住下键，再按住顶键 3 s | 进入换机确认，30 s 无操作自动取消 |
 
 | 声音 | 含义 |
 | --- | --- |
-| 短音一声 | 开始取片，或打印完成 |
-| 短音两声 | 开始配对。相机要开机并打开蓝牙，在相机屏幕上确认 |
-| 由低到高 | 配对成功 |
+| 短音一声 | 开始取片，可以停手 |
+| 短音两声 | 配对成功，或定影完成 |
+| 长音两声 | 电量过低，请充电 |
 | 长音一声 | 没有新照片，屏幕不变 |
 | 长音三声 | 失败，旧照片保留 |
 
@@ -35,7 +37,7 @@
 
 横幅把设备逆时针转 90° 看，竖幅和方片竖着看。照片白底居中。定影后在照片下方靠左显示城市、机型、光圈、快门和 ISO。缺项自动收起。城市按本张照片的 GPS 和内置的 95 个城市中心估算，覆盖范围有限。
 
-取片、配对和失败提示借用落款右侧空白，休眠前清除。低电量时响长音两声，保留电池图标，不开无线。首次出片前仍使用旧版提示区。详见[画面渲染](方案.md#画面渲染)。
+取片、配对和失败提示借用落款右侧空白，休眠前清除。低电量时响长音两声，保留电池图标，不开无线。首次出片前使用插画引导页。升级前的旧照片仍使用原提示区。详见[画面渲染](方案.md#画面渲染)。
 
 30 s 没有操作就进入深睡，摇晃或按顶键唤醒。串口会输出唤醒原因、摇晃强度、每步耗时和电量。
 
@@ -75,15 +77,20 @@ tests/camera_link/run.sh
 tests/bsp_epd/run.sh
 ```
 
-依次检查显影、去边和排版，摇晃识别，相机取片和元数据解析，屏幕驱动的命令顺序。都不能代替真机测试。相机测试依赖 IDF 构建安装的 ArduinoJson 头文件，也可设置 `ARDUINOJSON_DIR` 指向其 `src` 目录。给 `tests/snapshake_core/run.sh` 传入已有的工程外目录，即可导出 `city_portrait.pgm` 和 `city_landscape.pgm` 等模拟帧。
+```bash
+tests/interaction/run.sh
+```
+
+依次检查显影、去边和排版，摇晃识别，相机取片和元数据解析，屏幕驱动的命令顺序，以及模拟按键、相机和电量的控制流程。都不能代替真机测试。相机测试依赖 IDF 构建安装的 ArduinoJson 头文件，也可设置 `ARDUINOJSON_DIR` 指向其 `src` 目录。给 `tests/snapshake_core/run.sh` 传入已有的工程外目录，即可导出 `city_portrait.pgm` 和 `city_landscape.pgm` 等模拟帧。
 
 ## 修改提示文字
 
-文字是预先画好的点阵。改 `tools/caption_bitmaps.py` 里的文字后重新生成，需要 Pillow 和 Noto Sans SC Regular、Medium。改动城市表时也要重新生成 Regular 字库：
+文字是预先画好的点阵。改 `tools/caption_bitmaps.py` 里的文字后重新生成，需要 Pillow、rsvg-convert 和 Noto Sans SC Regular。插画源文件见 `tools/gr_iv.svg`。改动城市表时也要重新生成 Regular 字库：
 
 ```bash
 python3 -B tools/print_bitmaps.py NotoSansSC-Regular.otf
-python3 tools/caption_bitmaps.py NotoSansSC-Medium.otf devices/reterminal-sticky/targets/examples/epd_hello/components/snapshake_core/src/snap_caption_data.c
+python3 -B tools/intro_bitmaps.py NotoSansSC-Regular.otf
+python3 -B tools/caption_bitmaps.py NotoSansSC-Regular.otf devices/reterminal-sticky/targets/examples/epd_hello/components/snapshake_core/src/snap_caption_data.c
 ```
 
 ## 分支

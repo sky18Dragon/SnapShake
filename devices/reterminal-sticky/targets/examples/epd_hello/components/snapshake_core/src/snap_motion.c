@@ -110,3 +110,26 @@ snap_press_event_t snap_press_update(snap_press_t *p, bool pressed, uint32_t now
     }
     return SNAP_PRESS_NONE;
 }
+
+snap_key_action_t snap_keys_update(snap_keys_t *k, bool top, bool down, uint32_t now_ms)
+{
+    if (k->consumed) {
+        if (!top && !down) *k = (snap_keys_t){0};
+        return SNAP_KEY_NONE;
+    }
+    if (k->combo.down || (down && (top || k->top.down))) {
+        if (!down || !top) {
+            k->consumed = true;
+        } else if (snap_press_update(&k->combo, true, now_ms, 3000) == SNAP_PRESS_LONG) {
+            k->consumed = true;
+            return SNAP_KEY_SWAP;
+        }
+        return SNAP_KEY_NONE;
+    }
+    const snap_press_event_t action = snap_press_update(&k->top, top, now_ms, 2000);
+    if (action == SNAP_PRESS_LONG) {
+        k->consumed = true;
+        return SNAP_KEY_LOCK;
+    }
+    return action == SNAP_PRESS_SHORT ? SNAP_KEY_TOP : SNAP_KEY_NONE;
+}
