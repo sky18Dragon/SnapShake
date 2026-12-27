@@ -163,15 +163,17 @@ void readPhotoInfo(const std::string &name, snap_metadata_t &meta, snapshake::Po
 
 camera_link_result_t download(Camera &camera, const std::string &known, const Deadline &deadline,
                               camera_link_photo_t *out, snapshake::Position &position,
-                              camera_progress_fn progress) {
+                              camera_progress_fn progress, camera_cancel_fn cancelled) {
   SnapBadge::ISelfieApi &api = *camera.selfieApi();
   SnapBadge::CameraPhoto photo;
   const uint32_t start = nowMs();
   const snapshake::Newest newest = snapshake::waitForNewest(
       readNewest, known, deadline.left(), nowMs, sleepMs, photo,
-      [progress] { progress(CAMERA_PROGRESS_WAIT); });
+      [progress] { progress(CAMERA_PROGRESS_WAIT); }, cancelled);
   ESP_LOGI(TAG, "photo list %lu ms", static_cast<unsigned long>(nowMs() - start));
   switch (newest) {
+    case snapshake::Newest::Cancelled:
+      return CAMERA_LINK_CANCELLED;
     case snapshake::Newest::Unchanged:
       return CAMERA_LINK_NO_NEW;
     case snapshake::Newest::NoJpeg:
@@ -181,6 +183,7 @@ camera_link_result_t download(Camera &camera, const std::string &known, const De
     case snapshake::Newest::Found:
       break;
   }
+  if (!deadline.left()) return CAMERA_LINK_FAILED;
   progress(CAMERA_PROGRESS_DOWNLOAD);
   const std::string name = snapshake::photoName(photo);
   if (name.size() >= sizeof(out->name)) {
@@ -188,13 +191,18 @@ camera_link_result_t download(Camera &camera, const std::string &known, const De
     return CAMERA_LINK_FAILED;
   }
   for (int i = 0; i < kDownloadTries && deadline.left() > 0; i++) {
+    if (cancelled()) return CAMERA_LINK_CANCELLED;
     if (i > 0) {
+      if (deadline.left() <= snapshake::kRetryMs) break;
       sleepMs(snapshake::kRetryMs);
+      if (cancelled()) return CAMERA_LINK_CANCELLED;
+      if (!deadline.left()) break;
     }
     if (api.downloadPreview(photo, s_jpeg, kPreviewMaxBytes, out->length)) {
       std::memcpy(out->name, name.c_str(), name.size() + 1);
       out->jpeg = s_jpeg;
-      readPhotoInfo(name, out->metadata, position);
+      if (cancelled()) return CAMERA_LINK_CANCELLED;
+      if (deadline.left()) readPhotoInfo(name, out->metadata, position);
       return CAMERA_LINK_OK;
     }
     ESP_LOGW(TAG, "download: %s", api.lastError().c_str());
@@ -252,6 +260,7 @@ camera_link_result_t camera_link_pair(camera_progress_fn progress, camera_cancel
   record.addressType = target.addressType;
   record.name = "GR IV";
   auto camera = driver.create(record);
+  if (!camera) return CAMERA_LINK_FAILED;
   const bool connected = camera->connect(true);
   const bool cancel = cancelled();
   if (!connected || cancel) {
@@ -268,7 +277,12 @@ camera_link_result_t camera_link_pair(camera_progress_fn progress, camera_cancel
     // add/select can update RAM before a failed NVS commit.
     const int candidate = CameraList::find(target.address);
     if (candidate >= 0 && CameraList::get(candidate)) CameraList::get(candidate)->disconnect();
-    if (!bonded && candidate >= 0 && candidate != previous) CameraList::remove(candidate);
+    // A failed select may have changed the RAM selection. Do not persist
+    // that selection while deleting a cancelled candidate.
+    if (candidate >= 0 && candidate != previous && !bonded) {
+      if (previous >= 0 && CameraList::current() != previous) CameraList::select(previous);
+      CameraList::remove(candidate);
+    }
     CameraList::load();
     return interrupted ? CAMERA_LINK_CANCELLED : CAMERA_LINK_SAVE_FAILED;
   }
@@ -280,8 +294,11 @@ camera_link_result_t camera_link_pair(camera_progress_fn progress, camera_cancel
   return CAMERA_LINK_OK;
 }
 
-camera_link_result_t camera_link_fetch(const char *known, camera_link_photo_t *out, camera_progress_fn progress) {
+camera_link_result_t camera_link_fetch(const char *known, camera_link_photo_t *out,
+                                       camera_progress_fn progress, camera_cancel_fn cancelled) {
   *out = {};
+  out->metadata.orientation = 1;
+  if (cancelled()) return CAMERA_LINK_CANCELLED;
   if (s_jpeg == nullptr) {
     s_jpeg = static_cast<uint8_t *>(heap_caps_malloc(kPreviewMaxBytes, MALLOC_CAP_SPIRAM));
   }
@@ -298,25 +315,30 @@ camera_link_result_t camera_link_fetch(const char *known, camera_link_photo_t *o
   const Deadline deadline;
   const uint32_t start = nowMs();
   if (const camera_link_result_t result = connect(*camera); result != CAMERA_LINK_OK) {
-    return result;
+    return cancelled() ? CAMERA_LINK_CANCELLED : result;
   }
+  if (cancelled()) return CAMERA_LINK_CANCELLED;
   const uint32_t linked = nowMs();
   if (const SnapBadge::WlanError ready = camera->wlan()->checkReady(); ready != SnapBadge::WlanError::None) {
     ESP_LOGW(TAG, "camera not ready (%d)", static_cast<int>(ready));
     return ready == SnapBadge::WlanError::PoweredOff ? CAMERA_LINK_OFF : CAMERA_LINK_FAILED;
   }
+  if (cancelled()) return CAMERA_LINK_CANCELLED;
+  if (!deadline.left()) return CAMERA_LINK_FAILED;
   camera_link_result_t result = CAMERA_LINK_FAILED;
-  snapshake::Position position;
+  snapshake::Position position{};
   uint32_t joined = linked, fetched = linked;
   {
     HotspotGuard guard(*camera);
     SnapBadge::WlanCredentials credentials;
-    if (openHotspot(*camera, credentials) && snapshake::hotspot::join(credentials, std::min(kJoinLimitMs, deadline.left()))) {
+    if (openHotspot(*camera, credentials) && !cancelled() &&
+        snapshake::hotspot::join(credentials, std::min(kJoinLimitMs, deadline.left()), cancelled)) {
       joined = nowMs();
-      result = download(*camera, known, deadline, out, position, progress);
+      result = download(*camera, known, deadline, out, position, progress, cancelled);
     }
     fetched = nowMs();
   }
+  if (cancelled()) result = CAMERA_LINK_CANCELLED;
   if (result == CAMERA_LINK_OK) snapshake::resolveCity(position, out->metadata);
   ESP_LOGI(TAG, "%s: Bluetooth %lu ms, hotspot %lu ms, photo %lu ms, off %lu ms", camera_link_result_name(result),
            static_cast<unsigned long>(linked - start), static_cast<unsigned long>(joined - linked),
@@ -325,6 +347,7 @@ camera_link_result_t camera_link_fetch(const char *known, camera_link_photo_t *o
 }
 
 void camera_link_stop(void) {
+  snapshake::hotspot::leave();  // finish a delayed STA_STOP before sleep
   if (!NimBLEDevice::isInitialized()) {
     return;
   }

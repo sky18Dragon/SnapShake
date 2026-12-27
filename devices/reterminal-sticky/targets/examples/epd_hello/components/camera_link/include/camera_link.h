@@ -59,9 +59,10 @@ camera_link_result_t camera_link_pair(camera_progress_fn progress, camera_cancel
 
 /* Fetch the newest JPEG as a 720x480 preview unless its name is `known`.
  * Gives up after about 30 s, plus the time to switch the hotspot off. Keeps
- * the Bluetooth link, so the next fetch is faster. */
+ * the Bluetooth link, so the next fetch is faster. Check cancellation between
+ * blocking requests, always closing the hotspot before returning. */
 camera_link_result_t camera_link_fetch(const char *known, camera_link_photo_t *out,
-                                       camera_progress_fn progress);
+                                       camera_progress_fn progress, camera_cancel_fn cancelled);
 
 /* Drop the link and stop the radio. Call before deep sleep. */
 void camera_link_stop(void);

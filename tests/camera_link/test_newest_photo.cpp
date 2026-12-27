@@ -154,11 +154,40 @@ int main() {
     CHECK(run(camera, "", name) == Newest::Failed);
     CHECK(camera.clock <= kLimitMs + camera.cost + kRetryMs);
   }
-  {  // the card is still being written when the time is up
+  {  // A single old list followed by a disconnect cannot prove a duplicate.
     FakeCamera camera;
     camera.script = {"R0000001.JPG", ""};
     camera.cost = 5000;
-    CHECK(run(camera, "100RICOH/R0000001.JPG", name) == Newest::Unchanged);
+    CHECK(run(camera, "100RICOH/R0000001.JPG", name) == Newest::Failed);
+  }
+  {  // Slow first response, then the camera finishes writing.
+    FakeCamera camera;
+    camera.script = {"old.JPG", "new.JPG"};
+    camera.cost = 7200;
+    CHECK(run(camera, "100RICOH/old.JPG", name) == Newest::Found && camera.reads == 2);
+  }
+  {
+    FakeCamera camera;
+    camera.script = {"old.JPG", "", "old.JPG", "new.JPG"};
+    camera.cost = 2000;
+    CHECK(run(camera, "100RICOH/old.JPG", name) == Newest::Found);
+  }
+  for (int after : {0, 1, 2}) {
+    FakeCamera camera;
+    camera.script = {"old.JPG", "new.JPG"};
+    SnapBadge::CameraPhoto photo;
+    const auto result = waitForNewest([&](auto &out) { return camera.readNewest(out); }, "100RICOH/old.JPG",
+        kLimitMs, [&] { return camera.clock; }, [&](uint32_t ms) { camera.clock += ms; }, photo, {},
+        [&] { return camera.reads >= static_cast<size_t>(after); });
+    CHECK(result == Newest::Cancelled && camera.reads == static_cast<size_t>(after));
+  }
+  for (uint32_t limit : {0u, 500u, 1000u}) {
+    FakeCamera camera;
+    camera.script = {"old.JPG"};
+    SnapBadge::CameraPhoto photo;
+    const auto result = waitForNewest([&](auto &out) { return camera.readNewest(out); }, "100RICOH/old.JPG",
+        limit, [&] { return camera.clock; }, [&](uint32_t ms) { camera.clock += ms; }, photo);
+    CHECK(result == Newest::Failed && camera.reads == (limit ? 1u : 0u));
   }
   std::puts(s_failures ? "FAILED" : "PASSED");
   return s_failures != 0;
