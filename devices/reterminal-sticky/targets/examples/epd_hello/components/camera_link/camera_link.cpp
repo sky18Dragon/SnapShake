@@ -44,19 +44,19 @@ void sleepMs(uint32_t ms) {
   vTaskDelay(pdMS_TO_TICKS(ms));
 }
 
-// Bluetooth stack, driver and saved camera. An unreadable list counts as
-// empty, so pairing again repairs it.
-bool begin() {
+// Reading pairing state for the guide must not power the radio.
+void loadRecords() {
   static bool s_loaded = false;
-  if (!SnapBadge::BleCamera::initBle(kBleName)) {
-    return false;
-  }
   if (!s_loaded) {
     SnapBadge::CameraRegistry::add(RicohGR4::driver());
     CameraList::load();
     s_loaded = true;
   }
-  return true;
+}
+
+bool begin() {
+  loadRecords();
+  return SnapBadge::BleCamera::initBle(kBleName);
 }
 
 Camera *savedCamera() {
@@ -75,6 +75,7 @@ camera_link_result_t connect(Camera &camera) {
     return CAMERA_LINK_OK;
   }
   ESP_LOGW(TAG, "connect: %s", camera.lastError().c_str());
+  if (camera.lastConnectFailure() == Camera::ConnectFailure::BondRejected) return CAMERA_LINK_BOND_REJECTED;
   return camera.lastConnectFailure() == Camera::ConnectFailure::PoweredOff ? CAMERA_LINK_OFF
                                                                            : CAMERA_LINK_NOT_FOUND;
 }
@@ -137,11 +138,10 @@ bool readNewest(SnapBadge::CameraPhoto &out) {
     ESP_LOGW(TAG, "photo list: %s", http.lastError().c_str());
     return false;
   }
-  if (!snapshake::newestInList(body, out)) {
-    ESP_LOGW(TAG, "photo list: no JPEG in %u bytes", static_cast<unsigned>(body.size()));
-    return false;
-  }
-  return true;
+  if (status != 200) return false;
+  bool empty = false;
+  out = {};
+  return snapshake::newestInList(body, out, &empty) || empty;
 }
 
 // Optional per-photo fields. Keep the preview if metadata is unavailable.
@@ -162,20 +162,26 @@ void readPhotoInfo(const std::string &name, snap_metadata_t &meta, snapshake::Po
 }
 
 camera_link_result_t download(Camera &camera, const std::string &known, const Deadline &deadline,
-                              camera_link_photo_t *out, snapshake::Position &position) {
+                              camera_link_photo_t *out, snapshake::Position &position,
+                              camera_progress_fn progress) {
   SnapBadge::ISelfieApi &api = *camera.selfieApi();
   SnapBadge::CameraPhoto photo;
   const uint32_t start = nowMs();
-  const snapshake::Newest newest = snapshake::waitForNewest(readNewest, known, deadline.left(), nowMs, sleepMs, photo);
+  const snapshake::Newest newest = snapshake::waitForNewest(
+      readNewest, known, deadline.left(), nowMs, sleepMs, photo,
+      [progress] { progress(CAMERA_PROGRESS_WAIT); });
   ESP_LOGI(TAG, "photo list %lu ms", static_cast<unsigned long>(nowMs() - start));
   switch (newest) {
     case snapshake::Newest::Unchanged:
       return CAMERA_LINK_NO_NEW;
+    case snapshake::Newest::NoJpeg:
+      return CAMERA_LINK_NO_JPEG;
     case snapshake::Newest::Failed:
       return CAMERA_LINK_FAILED;
     case snapshake::Newest::Found:
       break;
   }
+  progress(CAMERA_PROGRESS_DOWNLOAD);
   const std::string name = snapshake::photoName(photo);
   if (name.size() >= sizeof(out->name)) {
     ESP_LOGE(TAG, "photo name too long");
@@ -199,37 +205,82 @@ camera_link_result_t download(Camera &camera, const std::string &known, const De
 }  // namespace
 
 const char *camera_link_result_name(camera_link_result_t result) {
-  static const char *const NAMES[] = {"ok", "no new photo", "not paired", "camera not found", "camera off", "failed"};
+  static const char *const NAMES[] = {"ok", "no new photo", "not paired", "camera not found", "camera off", "failed",
+                                      "no JPEG", "bond rejected", "cancelled", "pair timeout", "save failed"};
   return NAMES[result];
 }
 
 bool camera_link_paired(void) {
-  return begin() && savedCamera() != nullptr;
+  loadRecords();
+  return savedCamera() != nullptr;
 }
 
-camera_link_result_t camera_link_pair(void) {
-  if (!begin()) {
-    return CAMERA_LINK_FAILED;
-  }
-  if (Camera *old = savedCamera()) {
+camera_link_result_t camera_link_pair(camera_progress_fn progress, camera_cancel_fn cancelled) {
+  if (!begin()) return CAMERA_LINK_FAILED;
+  Camera *old = savedCamera();
+  if (old) old->disconnect();
+  const auto &driver = RicohGR4::driver();
+  const auto found = driver.discover();
+  if (cancelled()) return CAMERA_LINK_CANCELLED;
+  if (found.empty()) return CAMERA_LINK_NOT_FOUND;
+  // Prefer a different camera when the previous one is still advertising.
+  const auto other = std::find_if(found.begin(), found.end(), [old](const auto &item) {
+    return !old || item.address != old->address();
+  });
+  const auto &target = other == found.end() ? found.front() : *other;
+  const NimBLEAddress address(target.address, target.addressType);
+  const bool bonded = NimBLEDevice::isBonded(address);
+  // pair(true) deletes a pre-existing bond. Never do that to a working
+  // current camera merely because a replacement was out of range.
+  if (old && old->address() == target.address && bonded) {
+    const auto probe = connect(*old);
     old->disconnect();
+    if (cancelled()) return CAMERA_LINK_CANCELLED;
+    if (probe != CAMERA_LINK_BOND_REJECTED) return CAMERA_LINK_NOT_FOUND;
   }
-  const SnapBadge::CameraDriver &driver = RicohGR4::driver();
-  const auto found = driver.discover();  // best first
-  if (found.empty()) {
-    return CAMERA_LINK_NOT_FOUND;
+  if ((!bonded && NimBLEDevice::getNumBonds() >= CONFIG_BT_NIMBLE_MAX_BONDS) ||
+      (CameraList::find(target.address) < 0 && CameraList::size() >= SnapBadge::CameraRecords::kMaxCameras)) {
+    return CAMERA_LINK_SAVE_FAILED;
   }
-  auto camera = driver.pair(found.front());
-  if (camera == nullptr) {
-    return CAMERA_LINK_FAILED;
+  progress(CAMERA_PROGRESS_CONFIRM);
+  if (cancelled()) return CAMERA_LINK_CANCELLED;
+  // Use the same GR IV constructor as driver.pair, retaining the error for
+  // the timeout prompt instead of losing it when the factory returns null.
+  SnapBadge::CameraRecord record;
+  record.type = target.model;
+  record.address = target.address;
+  record.addressType = target.addressType;
+  record.name = "GR IV";
+  auto camera = driver.create(record);
+  const bool connected = camera->connect(true);
+  const bool cancel = cancelled();
+  if (!connected || cancel) {
+    const bool timeout = camera->lastError() == "BLE security timeout";
+    camera->disconnect();
+    if (!bonded && NimBLEDevice::isBonded(address)) NimBLEDevice::deleteBond(address);
+    if (cancel) return CAMERA_LINK_CANCELLED;
+    return timeout ? CAMERA_LINK_PAIR_TIMEOUT : CAMERA_LINK_FAILED;
   }
+  const int previous = CameraList::current();
   const int index = CameraList::add(std::move(camera));
-  const bool saved = index >= 0 && CameraList::select(static_cast<size_t>(index));
-  ESP_LOGI(TAG, "paired, %s", saved ? "saved" : "not saved");
-  return saved ? CAMERA_LINK_OK : CAMERA_LINK_FAILED;
+  const bool interrupted = cancelled();
+  if (interrupted || index < 0 || !CameraList::select(static_cast<size_t>(index))) {
+    // add/select can update RAM before a failed NVS commit.
+    const int candidate = CameraList::find(target.address);
+    if (candidate >= 0 && CameraList::get(candidate)) CameraList::get(candidate)->disconnect();
+    if (!bonded && candidate >= 0 && candidate != previous) CameraList::remove(candidate);
+    CameraList::load();
+    return interrupted ? CAMERA_LINK_CANCELLED : CAMERA_LINK_SAVE_FAILED;
+  }
+  // Single-camera product: retire the previous entry only after select
+  // committed, so switching cameras repeatedly cannot fill the four slots.
+  if (previous >= 0 && previous != index && !CameraList::remove(previous)) {
+    ESP_LOGW(TAG, "old record cleanup failed");
+  }
+  return CAMERA_LINK_OK;
 }
 
-camera_link_result_t camera_link_fetch(const char *known, camera_link_photo_t *out) {
+camera_link_result_t camera_link_fetch(const char *known, camera_link_photo_t *out, camera_progress_fn progress) {
   *out = {};
   if (s_jpeg == nullptr) {
     s_jpeg = static_cast<uint8_t *>(heap_caps_malloc(kPreviewMaxBytes, MALLOC_CAP_SPIRAM));
@@ -240,6 +291,9 @@ camera_link_result_t camera_link_fetch(const char *known, camera_link_photo_t *o
   Camera *camera = savedCamera();
   if (camera == nullptr) {
     return CAMERA_LINK_NOT_PAIRED;
+  }
+  if (!NimBLEDevice::isBonded(NimBLEAddress(camera->address(), camera->addressType()))) {
+    return CAMERA_LINK_BOND_REJECTED;
   }
   const Deadline deadline;
   const uint32_t start = nowMs();
@@ -259,7 +313,7 @@ camera_link_result_t camera_link_fetch(const char *known, camera_link_photo_t *o
     SnapBadge::WlanCredentials credentials;
     if (openHotspot(*camera, credentials) && snapshake::hotspot::join(credentials, std::min(kJoinLimitMs, deadline.left()))) {
       joined = nowMs();
-      result = download(*camera, known, deadline, out, position);
+      result = download(*camera, known, deadline, out, position, progress);
     }
     fetched = nowMs();
   }

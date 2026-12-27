@@ -84,6 +84,15 @@ typedef struct {
 /* Reports a short press on release and a long press once held for long_ms. */
 snap_press_event_t snap_press_update(snap_press_t *p, bool pressed, uint32_t now_ms, uint32_t long_ms);
 
+/* Down + top owns both keys until release, even if aborted early. */
+typedef enum { SNAP_KEY_NONE, SNAP_KEY_TOP, SNAP_KEY_LOCK, SNAP_KEY_SWAP } snap_key_action_t;
+typedef struct {
+    snap_press_t top, combo;
+    bool consumed;
+} snap_keys_t;
+
+snap_key_action_t snap_keys_update(snap_keys_t *keys, bool top, bool down, uint32_t now_ms);
+
 #ifdef __cplusplus
 }
 #endif

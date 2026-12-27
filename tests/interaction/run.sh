@@ -1,0 +1,21 @@
+#!/bin/sh
+# Drive the real controller with scripted debounced levels, clock and camera.
+set -eu
+root=$(cd "$(dirname "$0")/../.." && pwd)
+target="$root/devices/reterminal-sticky/targets"
+app="$target/examples/epd_hello"
+core="$app/components/snapshake_core"
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
+mkdir -p "$out/freertos"
+for h in esp_err esp_log esp_attr esp_check esp_timer nvs codecraft_config freertos/FreeRTOS freertos/task; do
+    echo '#include "stubs.h"' > "$out/$h.h"
+done
+cc -std=c11 -g -Wall -Wextra -Werror -fsanitize=address,undefined \
+    -I "$out" -I "$root/tests/interaction" -I "$target/bsp/include" -I "$app/main" \
+    -I "$app/components/camera_link/include" -I "$core/include" \
+    "$app/main/main.c" "$core/src/snap_motion.c" "$root/tests/interaction/test.c" -lm -o "$out/controller"
+for scenario in guide pair cancel timeout offline download retry shake_lock low swap abort expire swap_retry swap_cancel \
+                interrupted invalid jpeg guard swap_legacy duplicate; do
+    "$out/controller" "$scenario"
+done

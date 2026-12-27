@@ -120,7 +120,7 @@ void snap_notice_frames(snap_notice_t area, snap_caption_t caption, uint8_t *fra
         for (int x = 0; x < NOTICE_WIDTH; ++x) {
             const int end = x - NOTICE_WIDTH;
             const int i = pixel(area.wide, area.right + end, area.y + y);
-            const bool black = caption == SNAP_CAPTION_LOW_BATTERY ? battery(end + 40, y - 2) :
+            const bool black = caption == SNAP_CAPTION_BATTERY_ICON ? battery(end + 40, y - 2) :
                                g && dot(g, end + g->width, y - (NOTICE_HEIGHT - g->height) / 2);
             (black ? frame : prev)[i / 8] &= (uint8_t)~(0x80 >> (i & 7));
         }
