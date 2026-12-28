@@ -165,10 +165,11 @@ esp_err_t show_develop(const snap_image_t *photo, const snap_metadata_t *meta)
     return ended;
 }
 
-esp_err_t show_fix(void)
+esp_err_t show_fix(const snap_notice_t *battery)
 {
     show_wait();
     ESP_RETURN_ON_FALSE(s_ready, ESP_ERR_INVALID_STATE, TAG, "nothing developed");
+    if (battery) snap_render_battery(*battery, s_buffers.gray4);
     return bsp_epd_update_gray4(s_buffers.gray4);
 }
 
@@ -198,7 +199,7 @@ void show_wait(void)
     if (s_running) finish_refresh();
 }
 
-esp_err_t show_history(const snap_image_t *photo, const snap_metadata_t *meta)
+esp_err_t show_history(const snap_image_t *photo, const snap_metadata_t *meta, bool battery)
 {
     show_wait();
     ESP_RETURN_ON_FALSE(snap_image_valid(photo), ESP_ERR_INVALID_ARG, TAG, "history");
@@ -207,6 +208,7 @@ esp_err_t show_history(const snap_image_t *photo, const snap_metadata_t *meta)
     ESP_RETURN_ON_FALSE(snap_dither(photo, 4, b->tones, b->work), ESP_ERR_INVALID_ARG, TAG, "history tones");
     snap_render_gray4(photo, b->tones, b->gray4);
     snap_render_label(photo, meta, b->gray4);
+    if (battery) snap_render_battery(snap_notice_area(photo, meta), b->gray4);
     s_intro = false;
     return bsp_epd_update_gray4(b->gray4);
 }

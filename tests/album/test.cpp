@@ -69,6 +69,11 @@ int main() {
     assert(step(b, true) == ALBUM_END);
     preview[2] = 3;
     assert(save(c) && c.id == 5);
+    assert(album_current(".", a, buf.data(), &read) && read.jpeg[2] == 1);
+    assert(album_current(".", b, buf.data(), &read) && read.jpeg[2] == 2);
+    assert(!album_current(".", {b.id, b.tag ^ 1u}, buf.data(), &read));
+    assert(!album_current(".", {}, buf.data(), &read));
+    assert(!album_current(".", {99, a.tag}, buf.data(), &read));
     assert(step({}, false) == ALBUM_OK && sel.id == 5);
     assert(step(c, false) == ALBUM_OK && sel.id == 4 && read.jpeg[2] == 2);
     assert(step(b, false) == ALBUM_OK && sel.id == 1 && read.jpeg[2] == 1);
@@ -99,6 +104,7 @@ int main() {
         jpg.put(0);
     }
     assert(step(c, false) == ALBUM_OK && sel.id == 1);
+    assert(!album_current(".", b, buf.data(), &read));
     fs::resize_file("SNAPSHAK/00000004.SNP", 100);
     assert(step(c, false) == ALBUM_OK && sel.id == 1);
     assert(step(a, true) == ALBUM_OK && sel.id == 5);

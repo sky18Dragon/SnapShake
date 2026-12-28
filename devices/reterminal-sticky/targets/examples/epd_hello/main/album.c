@@ -156,6 +156,13 @@ static bool read_record(const char *root, uint32_t id, uint8_t *buffer, camera_l
     return true;
 }
 
+bool album_current(const char *root, album_pos_t pos, uint8_t *buffer, camera_link_photo_t *photo)
+{
+    uint32_t check;
+    return pos.id && pos.id <= LAST_ID && buffer && strlen(root) + 24 < PATH_BYTES &&
+           read_record(root, pos.id, buffer, photo, &check) && check == pos.tag;
+}
+
 album_result_t album_step(const char *root, album_pos_t from, bool newer, uint8_t *buffer,
                           camera_link_photo_t *photo, album_pos_t *selected)
 {
@@ -163,7 +170,7 @@ album_result_t album_step(const char *root, album_pos_t from, bool newer, uint8_
     /* Different card, missing cursor, or a print made without a card: enter
      * at the newest complete record, whichever side key was pressed. */
     uint32_t check;
-    if (!from.id || !read_record(root, from.id, buffer, photo, &check) || check != from.tag) {
+    if (!album_current(root, from, buffer, photo)) {
         newer = false;
         from.id = LAST_ID + 1;
     }

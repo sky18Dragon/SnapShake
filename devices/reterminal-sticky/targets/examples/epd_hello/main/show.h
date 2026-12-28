@@ -11,7 +11,7 @@
 esp_err_t show_develop(const snap_image_t *photo, const snap_metadata_t *meta);
 
 /* Replace the developed photo with its 4-level grey version; it flashes. */
-esp_err_t show_fix(void);
+esp_err_t show_fix(const snap_notice_t *battery);
 
 /* First-use screens share a common illustration. No previous print may exist. */
 void show_intro(snap_caption_t status);
@@ -23,4 +23,4 @@ void show_caption(snap_caption_t caption, snap_notice_t area);
 void show_wait(void);
 
 /* Offline page turn, without the new-photo development animation. */
-esp_err_t show_history(const snap_image_t *photo, const snap_metadata_t *meta);
+esp_err_t show_history(const snap_image_t *photo, const snap_metadata_t *meta, bool battery);

@@ -20,7 +20,9 @@ static bool paired, print, swap, timer_wake;
 static bool decoded, developing;
 static uint32_t tones[16], notes[16];
 static int pages, reads, stores, mounts, unmounts, positions;
-static bool viewing;
+static bool viewing, marked;
+static int mark_writes, reloads;
+enum { CHECK_S = 7200 };
 static int fetches, pairs, fixes, notices, saved, beeps, locked;
 static bsp_button_cb_t edge;
 static snap_caption_t last;
@@ -36,13 +38,18 @@ void nvs_close(nvs_handle_t n) { (void)n; }
 esp_err_t nvs_get_blob(nvs_handle_t n, const char *key, void *out, size_t *size)
 {
     (void)n;
+    if (!strcmp(key, "battmark")) {
+        assert(*size == sizeof(marked));
+        memcpy(out, &marked, *size);
+        return ESP_OK;
+    }
     if (print && !IS("upgrade") && !strcmp(key, "album1")) {
         assert(*size == 12);
         uint32_t state[3] = {3, 77, IS("retry_save")};
         memcpy(out, state, sizeof(state));
         return ESP_OK;
     }
-    if (IS("locked_key") && !strcmp(key, "lock")) {
+    if ((IS("locked_key") || IS("timer_locked")) && !strcmp(key, "lock")) {
         *(bool *)out = true;
         locked = 1;
         return ESP_OK;
@@ -62,13 +69,18 @@ esp_err_t nvs_get_blob(nvs_handle_t n, const char *key, void *out, size_t *size)
 esp_err_t nvs_set_blob(nvs_handle_t n, const char *key, const void *in, size_t size)
 {
     (void)n; (void)size;
+    if (!strcmp(key, "battmark")) {
+        assert(size == sizeof(marked) && marked != *(const bool *)in);
+        marked = *(const bool *)in;
+        mark_writes++;
+    }
     if (!strcmp(key, "album1")) {
         if (fixes) {
             uint32_t state[3];
             assert(size == sizeof(state));
             memcpy(state, in, size);
             if (!positions) assert(!state[0] && state[2] == 1);
-            else assert(unmounts == 1 && state[0] == 4 && !state[2]);
+            else assert(unmounts == 1 + reloads && state[0] == 4 && !state[2]);
         }
         positions++;
     }
@@ -82,6 +94,7 @@ esp_err_t nvs_set_blob(nvs_handle_t n, const char *key, const void *in, size_t s
 esp_err_t bsp_power_hold(void) { return ESP_OK; }
 bsp_wake_t bsp_power_wake_source(void)
 {
+    if (!strncmp(scenario, "timer_", 6)) return BSP_WAKE_TIMER;
     if (IS("previous") || IS("page_bad") || IS("page_end") || IS("history_top") ||
         IS("history_offline") || IS("page_pair") || IS("page_held")) return BSP_WAKE_UP_KEY;
     if (IS("next") || IS("down_chord")) return BSP_WAKE_DOWN_KEY;
@@ -100,7 +113,19 @@ esp_err_t bsp_imu_read(float *x, float *y, float *z)
     return ESP_OK;
 }
 esp_err_t bsp_gauge_read(bsp_gauge_t *g)
-{ *g = (bsp_gauge_t){.voltage_mv = IS("low") || IS("charging") || (IS("recharge") && ms < 2500) ? 3300 : 4000, .current_ma10 = IS("charging") ? 100 : 0}; return ESP_OK; }
+{
+    if (IS("timer_error")) return ESP_FAIL;
+    int mv = 4000;
+    if (IS("low") || IS("low_missing") || IS("low_corrupt") || IS("first_low") ||
+        IS("charging") || (IS("recharge") && ms < 2500)) mv = 3300;
+    if (IS("warn_print") || IS("previous") || IS("timer_warn") || IS("timer_locked") ||
+        IS("timer_same") || IS("timer_charge")) mv = 3600;
+    if (IS("timer_hold")) mv = 3700;
+    if (IS("timer_clear")) mv = 3750;
+    if (IS("timer_normal")) mv = 3650;
+    *g = (bsp_gauge_t){.voltage_mv = mv, .current_ma10 = IS("charging") || IS("timer_charge") ? 100 : 0};
+    return ESP_OK;
+}
 esp_err_t bsp_buzzer_tone(uint32_t hz, uint32_t t)
 { assert(beeps < 16); notes[beeps] = hz; tones[beeps++] = t; vTaskDelay(t); return ESP_OK; }
 esp_err_t bsp_button_init(bsp_button_cb_t cb, void *arg)
@@ -178,7 +203,7 @@ camera_link_result_t camera_link_fetch(const char *known, camera_link_photo_t *p
     if (retry_known) strcpy(p->name, "old");
     return CAMERA_LINK_OK;
 }
-bool bsp_sd_present(void) { return !IS("no_card"); }
+bool bsp_sd_present(void) { return !IS("no_card") && !IS("low_missing"); }
 esp_err_t bsp_sd_mount(void) { assert(mounts == unmounts); mounts++; return ESP_OK; }
 esp_err_t bsp_sd_unmount(void) { unmounts++; return ESP_OK; }
 bool album_store(const char *root, const camera_link_photo_t *p, album_pos_t *out)
@@ -192,6 +217,16 @@ bool album_store(const char *root, const camera_link_photo_t *p, album_pos_t *ou
     stores++;
     *out = (album_pos_t){4, 100};
     return !IS("write_fail");
+}
+bool album_current(const char *root, album_pos_t from, uint8_t *buf, camera_link_photo_t *p)
+{
+    (void)root;
+    assert(mounts > unmounts && from.id == 3 && from.tag == 77);
+    reloads++;
+    if (IS("low_corrupt")) return false;
+    *p = (camera_link_photo_t){.jpeg = buf, .length = 1};
+    viewing = true;
+    return true;
 }
 album_result_t album_step(const char *root, album_pos_t from, bool newer, uint8_t *buf,
                           camera_link_photo_t *p, album_pos_t *out)
@@ -207,10 +242,11 @@ album_result_t album_step(const char *root, album_pos_t from, bool newer, uint8_
     viewing = true;
     return ALBUM_OK;
 }
-esp_err_t show_history(const snap_image_t *image, const snap_metadata_t *meta)
+esp_err_t show_history(const snap_image_t *image, const snap_metadata_t *meta, bool battery)
 {
     (void)image; (void)meta;
     assert(viewing && decoded && !developing && mounts == unmounts);
+    assert(battery == (IS("timer_warn") || IS("timer_locked") || IS("previous") || IS("low") || IS("recharge")));
     pages++;
     return ESP_OK;
 }
@@ -223,8 +259,11 @@ esp_err_t photo_decode(const uint8_t *j, size_t len, const snap_metadata_t *m, s
 snap_notice_t snap_notice_area(const snap_image_t *i, const snap_metadata_t *m)
 { (void)i; (void)m; return (snap_notice_t){440, 618, 0, 1}; }
 esp_err_t show_develop(const snap_image_t *i, const snap_metadata_t *m)
-{ (void)i; (void)m; assert(decoded && !developing && !mounts && !stores); developing = true; return ESP_OK; }
-esp_err_t show_fix(void) { assert(developing && !mounts && !stores); developing = false; print = true; fixes++; last = SNAP_CAPTION_NONE; return ESP_OK; }
+{ (void)i; (void)m; assert(decoded && !developing && mounts == reloads && !stores); developing = true; return ESP_OK; }
+esp_err_t show_fix(const snap_notice_t *battery) {
+    assert((battery != NULL) == IS("warn_print"));
+    if (battery) assert(battery->right == 440 && battery->y == 618);
+    assert(developing && mounts == reloads && !stores); developing = false; print = true; fixes++; last = SNAP_CAPTION_NONE; return ESP_OK; }
 void show_wait(void) {}
 void show_intro(snap_caption_t s) { assert(!print && !developing); seen[last = s] = true; notices++; }
 void show_caption(snap_caption_t s, snap_notice_t area)
@@ -232,23 +271,23 @@ void show_caption(snap_caption_t s, snap_notice_t area)
 
 _Noreturn void bsp_power_sleep(bool motion, uint32_t timer)
 {
+    assert(mounts == unmounts);
+    if (!strncmp(scenario, "timer_", 6)) {
+        const bool add = IS("timer_warn") || IS("timer_locked");
+        const bool remove = IS("timer_clear") || IS("timer_charge");
+        assert(timer == CHECK_S && motion == !IS("timer_locked"));
+        assert(!fetches && !pairs && !beeps && !notices && !reads && !positions && !stores);
+        assert(pages == (add || remove) && pages == mark_writes && pages == reloads && mounts == pages);
+        assert(marked == (add || IS("timer_hold") || IS("timer_same") || IS("timer_error")));
+        printf("interaction %-14s PASSED\n", scenario);
+        exit(0);
+    }
     if (timer_wake) {
-        assert(mounts == unmounts);
-    if (IS("page_bad") || IS("page_end")) assert(!pages && !positions && !fetches && reads == 1 && beeps == 1);
-    if (IS("page_pair")) assert(pages == 2 && positions == 2 && !fetches);
-    if (IS("previous") || IS("next") || IS("page_held") || IS("history_offline") || IS("history_top"))
-        assert(pages == 1 && positions == 1 && !saved && fetches == IS("history_top"));
-    if (IS("down_chord")) assert(!reads && !fetches && !pairs && beeps == 2);
-    if (IS("busy_down")) assert(!reads && !stores && fetches == 1 && beeps == 2);
-    if (IS("retry_save") || IS("upgrade")) assert(stores == 1 && !fixes && !saved && positions == 1);
-    if (IS("write_fail") || IS("no_card")) assert(fixes == 1 && beeps == 4 && tones[3] == 450);
-    if (IS("no_card")) assert(!mounts && !stores);
-    if (fixes && !IS("no_card")) assert(stores == 1);
-    assert(!timer && motion && last == SNAP_CAPTION_NONE && !notices && !fetches);
+        assert(timer == CHECK_S && motion && last == SNAP_CAPTION_NONE && !notices && !fetches);
         puts("interaction guard_resume   PASSED");
         exit(0);
     }
-    if (IS("guard") && !timer) {
+    if (IS("guard") && timer == CHECK_S) {
         assert(motion && !notices && !beeps);
         ms = 0;
         app_main();
@@ -272,7 +311,7 @@ _Noreturn void bsp_power_sleep(bool motion, uint32_t timer)
     if (IS("write_fail") || IS("no_card")) assert(fixes == 1 && beeps == 4 && tones[3] == 450);
     if (IS("no_card")) assert(!mounts && !stores);
     if (fixes && !IS("no_card")) assert(stores == 1);
-    assert(!timer && motion == (paired && !locked) && !developing);
+    assert(timer == CHECK_S && motion == (paired && !locked) && !developing);
     if (IS("guide") || IS("cancel")) assert(notices && !paired && last == SNAP_CAPTION_NONE);
     if (IS("pair")) assert(paired && last == SNAP_CAPTION_PAIRED && beeps == 2);
     if (IS("timeout")) assert(!paired && last == SNAP_CAPTION_PAIR_TIMEOUT);
@@ -298,7 +337,17 @@ _Noreturn void bsp_power_sleep(bool motion, uint32_t timer)
         assert(seen[SNAP_CAPTION_FETCHING] && seen[SNAP_CAPTION_WAITING] && fetches == 2);
         assert(beeps == 5 && tones[3] == 60 && tones[4] == 600);
     }
-    if (IS("low")) assert(!pairs && !fetches && beeps == 2 && tones[0] == 600 && tones[1] == 600);
+    if (IS("low") || IS("first_low") || IS("low_missing") || IS("low_corrupt")) {
+        assert(!pairs && !fetches && beeps == 2 && tones[0] == 600 && tones[1] == 600);
+        assert(!positions && !stores && !reads && pages == IS("low"));
+        assert(marked == (IS("low") || IS("first_low")));
+        if (IS("first_low")) assert(last == SNAP_CAPTION_LOW_BATTERY && !mounts);
+        if (IS("low_missing")) assert(!mounts);
+        if (IS("low_corrupt")) assert(reloads && !decoded);
+    }
+    if (IS("warn_print")) assert(marked && !pages && !reloads && mark_writes == 1);
+    if (IS("recharge")) assert(!marked && mark_writes == 2 && reloads == 1);
+    if (IS("previous")) assert(marked && mark_writes == 1 && !reloads);
     if (IS("duplicate") || IS("motion") || IS("legacy"))
         assert(fetches == 1 && !saved && beeps == 2 && tones[0] == 60 && tones[1] == 600);
     if (IS("offline") || IS("invalid") || IS("jpeg") || IS("interrupted") || IS("decode_error") || IS("retry")) {
@@ -317,7 +366,7 @@ _Noreturn void bsp_power_sleep(bool motion, uint32_t timer)
         else assert(!saved && tones[beeps-1] == 250);
     }
     if (print && !IS("download") && !IS("first_repeat")) assert(!notices);
-    if (IS("download") || IS("retry") || IS("first_repeat") || IS("cancel_retry") || IS("recharge") || IS("charging")) assert(fixes == 1 && saved == 1);
+    if (IS("warn_print") || IS("download") || IS("retry") || IS("first_repeat") || IS("cancel_retry") || IS("recharge") || IS("charging")) assert(fixes == 1 && saved == 1);
     else if (!IS("no_card") && !IS("write_fail")) assert(!fixes);
     if (!paired) assert(!fetches);
     printf("interaction %-14s PASSED\n", scenario);
@@ -328,6 +377,8 @@ int main(int argc, char **argv)
 {
     assert(argc == 2);
     scenario = argv[1];
+    marked = IS("timer_clear") || IS("timer_charge") || IS("timer_same") ||
+             IS("timer_hold") || IS("timer_error");
     print = paired = !IS("guide") && !IS("pair") && !IS("cancel") && !IS("timeout");
     if (!strncmp(scenario, "pair_", 5)) print = paired = false;
     if (!strncmp(scenario, "first_", 6)) print = false;

@@ -102,6 +102,43 @@ static bool battery(int x, int y)
            (x < 3 || x >= 33 || y < 3 || y >= 17 || (x >= 5 && x < 9 && y >= 5 && y < 15));
 }
 
+static bool valid_notice(snap_notice_t area)
+{
+    return area.version == 1 && area.wide <= 1 && area.right >= NOTICE_WIDTH &&
+           area.right <= (area.wide ? SNAP_PANEL_H : SNAP_PANEL_W) &&
+           area.y + NOTICE_HEIGHT <= (area.wide ? SNAP_PANEL_W : SNAP_PANEL_H);
+}
+
+/* Measure from the last pixel of the visible print, even after rotation.
+ * On a very long caption, drop the text and fit the symbol into the
+ * guaranteed 24 px outer margin. Never move the icon or cover a label. */
+void snap_render_battery(snap_notice_t area, uint8_t *gray4)
+{
+    if (!gray4 || !valid_notice(area)) return;
+    const glyph_t *g = lookup(PROMPT_FONT, SNAP_CAPTION_BATTERY_ICON); /* 请充电 */
+    const int right = (area.wide ? SNAP_PANEL_H : SNAP_PANEL_W) - 1;
+    const int bottom = (area.wide ? SNAP_PANEL_W : SNAP_PANEL_H) - 1;
+    const int width = g ? 40 + 10 + g->width : 40;
+    bool compact = false;
+    for (int y = 0; y < NOTICE_HEIGHT && !compact; ++y) {
+        for (int x = 0; x < width + 4; ++x) {
+            const int i = pixel(area.wide, right - x, bottom - y);
+            if (((gray4[i / 4] >> (6 - 2 * (i & 3))) & 3) != 3) {
+                compact = true;
+                break;
+            }
+        }
+    }
+    for (int y = 0; y < NOTICE_HEIGHT; ++y) {
+        for (int x = 0; x < (compact ? 20 : width); ++x) {
+            const bool symbol = compact ? battery(2 * x, y * 3 / 2) : x < 40 && battery(x, y);
+            if (!symbol && (compact || !g || !dot(g, width - 1 - x, g->height - 1 - y))) continue;
+            const int i = pixel(area.wide, right - x, bottom - y);
+            gray4[i / 4] &= (uint8_t)~(3 << (6 - 2 * (i & 3)));
+        }
+    }
+}
+
 /* Differential mono refresh. Outside this rectangle the two buffers must
  * agree, even when the panel still holds a four-tone image from before sleep. */
 void snap_notice_frames(snap_notice_t area, snap_caption_t caption, uint8_t *frame, uint8_t *prev)
@@ -112,9 +149,7 @@ void snap_notice_frames(snap_notice_t area, snap_caption_t caption, uint8_t *fra
     }
     memset(frame, 0xff, SNAP_MONO_BYTES);
     memset(prev, 0xff, SNAP_MONO_BYTES);
-    if (area.version != 1 || area.wide > 1 || area.right < NOTICE_WIDTH ||
-        area.right > (area.wide ? SNAP_PANEL_H : SNAP_PANEL_W) ||
-        area.y + NOTICE_HEIGHT > (area.wide ? SNAP_PANEL_W : SNAP_PANEL_H)) return;
+    if (!valid_notice(area)) return;
     const glyph_t *g = lookup(PROMPT_FONT, caption);
     for (int y = 0; y < NOTICE_HEIGHT; ++y) {
         for (int x = 0; x < NOTICE_WIDTH; ++x) {
