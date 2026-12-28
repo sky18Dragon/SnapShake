@@ -1,0 +1,127 @@
+2026-12-28T20:03:29.897 ESP-ROM:esp32s3-20210327
+2026-12-28T20:03:29.918 rst:0x1 (POWERON),boot:0xa (SPI_FAST_FLASH_BOOT)
+2026-12-28T20:03:30.278 I (355) esp_psram: Found 8MB PSRAM device
+2026-12-28T20:03:30.278 I (358) esp_psram: Speed: 80MHz
+2026-12-28T20:03:30.409 I (377) app_init: Application information:
+2026-12-28T20:03:30.410 I (381) app_init: Project name:     epd_hello
+2026-12-28T20:03:30.411 I (385) app_init: App version:      4db983c
+2026-12-28T20:03:30.412 I (389) app_init: Compile time:     Dec 28 2026 20:01:08
+2026-12-28T20:03:30.412 I (394) app_init: ELF file SHA256:  f6fb83f44...
+2026-12-28T20:03:30.412 I (398) app_init: ESP-IDF:          v6.0.2
+2026-12-28T20:03:30.414 I (441) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator
+2026-12-28T20:03:30.415 W (454) spi_flash: Detected size(32768k) larger than the size in the binary image header(16384k). Using the size in the binary image header.
+2026-12-28T20:03:30.491 I (598) snapshake: started by reset
+2026-12-28T20:03:30.530 I (618) snapshake: battery 4186 mV, 0.0 mA, 750.0 of 750.0 mAh
+2026-12-28T20:03:30.532 I (618) snapshake: before this reset: 413 s, used 0.0 mAh, 0 shakes, 0 false wake-ups, 0 pauses
+2026-12-28T20:04:00.620 I (30728) snapshake: event: timeout
+2026-12-28T20:04:00.681 I (30788) bsp_power: sleep, shake wake-up off
+2026-12-28T20:04:46.227 ESP-ROM:esp32s3-20210327
+2026-12-28T20:04:46.250 rst:0x5 (DSLEEP),boot:0xa (SPI_FAST_FLASH_BOOT)
+2026-12-28T20:04:46.337 I (84) esp_psram: Found 8MB PSRAM device
+2026-12-28T20:04:46.337 I (87) esp_psram: Speed: 80MHz
+2026-12-28T20:04:46.474 I (107) app_init: Application information:
+2026-12-28T20:04:46.475 I (110) app_init: Project name:     epd_hello
+2026-12-28T20:04:46.475 I (114) app_init: App version:      4db983c
+2026-12-28T20:04:46.475 I (118) app_init: Compile time:     Dec 28 2026 20:01:08
+2026-12-28T20:04:46.475 I (123) app_init: ELF file SHA256:  f6fb83f44...
+2026-12-28T20:04:46.476 I (128) app_init: ESP-IDF:          v6.0.2
+2026-12-28T20:04:46.477 I (171) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator
+2026-12-28T20:04:46.478 W (183) spi_flash: Detected size(32768k) larger than the size in the binary image header(16384k). Using the size in the binary image header.
+2026-12-28T20:04:46.480 I (227) snapshake: started by key
+2026-12-28T20:04:46.495 I (257) snapshake: battery 4188 mV, 0.0 mA, 750.0 of 750.0 mAh
+2026-12-28T20:04:46.495 I (257) snapshake: since reset: 76 s, used 0.0 mAh, 0 shakes, 0 false wake-ups, 0 pauses
+2026-12-28T20:04:46.600 I (377) snapshake: event: top key
+2026-12-28T20:04:46.692 I (437) snapshake: tone 2000 Hz, 60 ms
+2026-12-28T20:04:46.692 I (437) snapshake: fetch: protect print
+2026-12-28T20:04:51.483 I (5247) hotspot: seen after 2397 ms, channel 1, rssi -28
+2026-12-28T20:04:52.245 I (6007) hotspot: joined in 3166 ms, 0 retries
+2026-12-28T20:04:53.190 I (6957) camera_link: photo list 945 ms
+2026-12-28T20:04:53.588 I (7347) camera_link: camera hotspot off
+2026-12-28T20:04:53.589 I (7347) camera_link: ok: Bluetooth 1466 ms, hotspot 4014 ms, photo 1233 ms, off 98 ms
+2026-12-28T20:04:53.685 I (7457) photo: 720x480, 58532 bytes, orientation 6
+2026-12-28T20:04:53.842 I (7617) bsp_epd: panel id 0xFF, busy 0: SSD1677
+2026-12-28T20:04:55.249 I (9017) show: prepared 432x648 in 1404 ms
+2026-12-28T20:04:55.677 I (9447) bsp_epd: e-paper full refresh in 1698 ms
+2026-12-28T20:04:56.378 I (10147) show: step 1/12: 698 ms (render 19 ms), 16796 px
+2026-12-28T20:04:56.928 I (10697) show: step 2/12: 548 ms (render 19 ms), 16814 px
+2026-12-28T20:04:57.477 I (11247) show: step 3/12: 548 ms (render 19 ms), 16860 px
+2026-12-28T20:04:58.028 I (11797) show: step 4/12: 548 ms (render 19 ms), 16888 px
+2026-12-28T20:04:58.577 I (12347) show: step 5/12: 548 ms (render 19 ms), 16745 px
+2026-12-28T20:04:59.127 I (12897) show: step 6/12: 548 ms (render 19 ms), 16952 px
+2026-12-28T20:04:59.679 I (13447) show: step 7/12: 548 ms (render 19 ms), 16643 px
+2026-12-28T20:05:00.227 I (13997) show: step 8/12: 548 ms (render 19 ms), 16921 px
+2026-12-28T20:05:00.777 I (14547) show: step 9/12: 548 ms (render 19 ms), 16948 px
+2026-12-28T20:05:01.327 I (15097) show: step 10/12: 548 ms (render 19 ms), 16804 px
+2026-12-28T20:05:01.877 I (15647) show: step 11/12: 548 ms (render 19 ms), 16934 px
+2026-12-28T20:05:02.433 I (16197) show: step 12/12: 548 ms (render 19 ms), 16676 px
+2026-12-28T20:05:02.433 I (16197) show: develop: 6749 ms, average 562 ms, slowest 698 ms
+2026-12-28T20:05:03.591 I (17367) snapshake: at rest after 1010 ms
+2026-12-28T20:05:04.932 I (18707) bsp_epd: e-paper gray4 refresh in 1221 ms
+2026-12-28T20:05:04.942 I (18717) snapshake: print: ESP_OK
+2026-12-28T20:05:05.001 I (18777) snapshake: tone 2000 Hz, 60 ms
+2026-12-28T20:05:05.181 I (18957) snapshake: tone 2000 Hz, 60 ms
+2026-12-28T20:05:05.275 I (19047) sdspi_transaction: cmd=5, R1 response: command not supported
+2026-12-28T20:05:05.416 I (19187) snapshake: preview: saved in 233 ms
+2026-12-28T20:05:35.436 I (49207) snapshake: event: timeout
+2026-12-28T20:05:35.502 I (49277) bsp_power: sleep, shake wake-up off
+2026-12-28T20:05:35.920 ESP-ROM:esp32s3-20210327
+2026-12-28T20:05:35.943 rst:0x5 (DSLEEP),boot:0xa (SPI_FAST_FLASH_BOOT)
+2026-12-28T20:05:36.024 I (84) esp_psram: Found 8MB PSRAM device
+2026-12-28T20:05:36.024 I (87) esp_psram: Speed: 80MHz
+2026-12-28T20:05:36.163 I (107) app_init: Application information:
+2026-12-28T20:05:36.163 I (110) app_init: Project name:     epd_hello
+2026-12-28T20:05:36.164 I (114) app_init: App version:      4db983c
+2026-12-28T20:05:36.164 I (118) app_init: Compile time:     Dec 28 2026 20:01:08
+2026-12-28T20:05:36.164 I (123) app_init: ELF file SHA256:  f6fb83f44...
+2026-12-28T20:05:36.165 I (128) app_init: ESP-IDF:          v6.0.2
+2026-12-28T20:05:36.167 I (171) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator
+2026-12-28T20:05:36.168 W (183) spi_flash: Detected size(32768k) larger than the size in the binary image header(16384k). Using the size in the binary image header.
+2026-12-28T20:05:36.170 I (227) snapshake: started by up
+2026-12-28T20:05:36.187 I (257) snapshake: battery 4187 mV, 0.0 mA, 750.0 of 750.0 mAh
+2026-12-28T20:05:36.188 I (257) snapshake: since reset: 126 s, used 0.0 mAh, 0 shakes, 0 false wake-ups, 0 pauses
+2026-12-28T20:05:36.343 I (427) snapshake: event: previous
+2026-12-28T20:05:36.439 I (517) sdspi_transaction: cmd=5, R1 response: command not supported
+2026-12-28T20:05:36.660 I (737) photo: 720x480, 53884 bytes, orientation 8
+2026-12-28T20:05:36.815 I (897) bsp_epd: panel id 0x7F, busy 0: SSD1677
+2026-12-28T20:05:38.525 I (2607) bsp_epd: e-paper gray4 refresh in 1221 ms
+2026-12-28T20:05:38.536 I (2617) snapshake: history: page displayed
+2026-12-28T20:05:40.585 I (4667) snapshake: event: previous
+2026-12-28T20:05:40.677 I (4757) sdspi_transaction: cmd=5, R1 response: command not supported
+2026-12-28T20:05:40.899 I (4977) photo: 720x480, 55486 bytes, orientation 8
+2026-12-28T20:05:42.675 I (6757) bsp_epd: e-paper gray4 refresh in 1221 ms
+2026-12-28T20:05:42.687 I (6767) snapshake: history: page displayed
+2026-12-28T20:05:45.643 I (9727) snapshake: event: next
+2026-12-28T20:05:45.740 I (9817) sdspi_transaction: cmd=5, R1 response: command not supported
+2026-12-28T20:05:45.955 I (10027) photo: 720x480, 53884 bytes, orientation 8
+2026-12-28T20:05:47.734 I (11817) bsp_epd: e-paper gray4 refresh in 1221 ms
+2026-12-28T20:05:47.745 I (11827) snapshake: history: page displayed
+2026-12-28T20:05:50.403 I (14487) snapshake: event: next
+2026-12-28T20:05:50.498 I (14577) sdspi_transaction: cmd=5, R1 response: command not supported
+2026-12-28T20:05:50.723 I (14797) photo: 720x480, 58532 bytes, orientation 6
+2026-12-28T20:05:52.505 I (16587) bsp_epd: e-paper gray4 refresh in 1221 ms
+2026-12-28T20:05:52.516 I (16597) snapshake: history: page displayed
+2026-12-28T20:05:58.504 I (22587) snapshake: event: next
+2026-12-28T20:05:58.599 I (22677) sdspi_transaction: cmd=5, R1 response: command not supported
+2026-12-28T20:05:58.774 I (22857) snapshake: tone 1600 Hz, 100 ms
+2026-12-28T20:06:20.923 I (45007) snapshake: event: previous
+2026-12-28T20:06:21.019 I (45097) sdspi_transaction: cmd=5, R1 response: command not supported
+2026-12-28T20:06:21.239 I (45317) photo: 720x480, 53884 bytes, orientation 8
+2026-12-28T20:06:23.026 I (47107) bsp_epd: e-paper gray4 refresh in 1221 ms
+2026-12-28T20:06:23.038 I (47117) snapshake: history: page displayed
+2026-12-28T20:06:26.423 I (50507) snapshake: event: top key
+2026-12-28T20:06:26.516 I (50567) snapshake: tone 2000 Hz, 60 ms
+2026-12-28T20:06:26.516 I (50567) snapshake: fetch: protect print
+2026-12-28T20:06:36.417 I (60487) hotspot: seen after 2396 ms, channel 11, rssi -40
+2026-12-28T20:06:37.175 I (61247) hotspot: joined in 3159 ms, 0 retries
+2026-12-28T20:06:43.765 I (67847) camera_link: photo list 6591 ms
+2026-12-28T20:06:44.026 I (68087) camera_link: camera hotspot off
+2026-12-28T20:06:44.027 I (68087) camera_link: no new photo: Bluetooth 6570 ms, hotspot 4018 ms, photo 6592 ms, off 243 ms
+2026-12-28T20:06:44.027 I (68097) snapshake: fetch result: no new photo
+2026-12-28T20:06:44.614 I (68697) snapshake: tone 2000 Hz, 600 ms
+2026-12-28T20:06:46.743 I (70827) snapshake: event: next
+2026-12-28T20:06:46.839 I (70917) sdspi_transaction: cmd=5, R1 response: command not supported
+2026-12-28T20:06:47.064 I (71137) photo: 720x480, 58532 bytes, orientation 6
+2026-12-28T20:06:48.846 I (72927) bsp_epd: e-paper gray4 refresh in 1221 ms
+2026-12-28T20:06:48.857 I (72937) snapshake: history: page displayed
+2026-12-28T20:07:18.873 I (102947) snapshake: event: timeout
+2026-12-28T20:07:18.965 I (103047) bsp_power: sleep, shake wake-up off
