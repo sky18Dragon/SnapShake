@@ -250,17 +250,15 @@ static const snap_metadata_t SAMPLE = {
     .city = "上海", .model = "RICOH GR IV", .exposure = "f/5.6   1/250s   ISO 400"
 };
 
-static void test_battery(snap_notice_t area, const char *name, const char *dir)
+static void test_battery(const snap_image_t *img, const snap_metadata_t *meta, const char *name, const char *dir)
 {
     static uint8_t marked[SNAP_GRAY4_BYTES];
     memcpy(marked, s_gray4, sizeof(marked));
-    snap_notice_t bad = area;
-    bad.version = 2;
-    snap_render_battery(bad, marked);
-    CHECK(!memcmp(s_gray4, marked, sizeof(marked)), "bad battery geometry accepted");
-    snap_render_battery(area, marked);
+    snap_render_label(img, meta, marked, true);
+    const snap_notice_t area = snap_notice_area(img, meta);
     const int w = area.wide ? 800 : 480, h = area.wide ? 480 : 800;
-    int icon = 0, text = 0, overlap = 0, corner = 0;
+    const int right = img->x + img->width;
+    int icon = 0, text = 0, overlap = 0, edge = 0, top = h, bottom = 0;
     FILE *f = NULL;
     if (dir) {
         char path[512];
@@ -274,14 +272,24 @@ static void test_battery(snap_notice_t area, const char *name, const char *dir)
         const int v = tone_at(marked, col, row), old = tone_at(s_gray4, col, row);
         if (f) fputc(v * 85, f);
         if (v == old) continue;
-        overlap += old != 3 || v != 0 || x < w - 108 || y < h - 30 || y >= h - 10;
-        corner += x == w - 1 && y == h - 11;
-        if (x >= w - 40) ++icon;
+        overlap += old != 3 || v != 0 || x < right - 98 || x >= right || y < img->y + img->height;
+        edge += x == right - 1;
+        if (y < top) top = y;
+        if (y > bottom) bottom = y;
+        if (x < right - 58) ++icon;
         else ++text;
     }
     if (f) fclose(f);
-    CHECK(!overlap && corner == 1 && icon > 60, "battery %s: %d %d %d", name, icon, text, overlap);
-    if (strcmp(name, "long exposure")) CHECK(text > 100, "missing charge prompt %s", name);
+    CHECK(!overlap && edge && icon > 100 && text > 100, "battery %s: %d %d %d", name, icon, text, overlap);
+    if (meta->model[0] || meta->city[0] || meta->exposure[0]) {
+        const int height = (meta->model[0] || meta->city[0]) ? (area.wide ? 28 : 34) : (area.wide ? 20 : 24);
+        CHECK(abs(top + bottom + 1 - 2 * area.y - height) <= 2, "not centred on first line: %s", name);
+    } else {
+        const int above = top - (img->y + img->height);
+        const int below = h - 1 - bottom;
+        CHECK(above >= 6 && below >= 6 && above <= below + 1, "no-caption margins %d, %d", above, below);
+        if (img->y + img->height == h - 32) CHECK(above == 6 && below == 6, "short footer");
+    }
 }
 
 static void test_print(const snap_image_t *source, const char *name, const char *dir)
@@ -303,7 +311,7 @@ static void test_print(const snap_image_t *source, const char *name, const char 
     CHECK(!bad, "%d misplaced mono pixels", bad);
     CHECK(snap_dither(&img, 4, s_tones, &s_work), "gray4");
     snap_render_gray4(&img, s_tones, s_gray4);
-    snap_render_label(&img, &SAMPLE, s_gray4);
+    snap_render_label(&img, &SAMPLE, s_gray4, false);
     const snap_notice_t area = snap_notice_area(&img, &SAMPLE);
     int rows[3] = {0};
     FILE *f = NULL;
@@ -326,7 +334,7 @@ static void test_print(const snap_image_t *source, const char *name, const char 
         }
     }
     if (f) fclose(f);
-    test_battery(area, name, dir);
+    test_battery(&img, &SAMPLE, name, dir);
     CHECK(!bad && rows[0] && rows[1] && rows[2], "%s misplaced pixels %d or missing text", name, bad);
     for (int c = 0; c < SNAP_CAPTION_COUNT; ++c) {
         snap_notice_frames(area, c, s_mono, s_before);
@@ -362,6 +370,9 @@ static void test_aspects(void)
             int bars = 0;
             for (int i = 0; i < img.width * img.height; ++i) bars += s_fitted[i] != 180;
             CHECK(!bars, "remaining padding %d", bars);
+            memset(s_gray4, 255, sizeof(s_gray4));
+            snap_render_label(&img, &m, s_gray4, false);
+            test_battery(&img, &m, "aspect", NULL);
             CHECK(img.x * 2 + img.width == (img.width > img.height ? 800 : 480) ||
                   img.x * 2 + img.width == (img.width > img.height ? 799 : 479), "not centred");
         }
@@ -398,7 +409,7 @@ static void test_optional_fields(void)
             const snap_notice_t area = snap_notice_area(&img, &m);
             CHECK(area.y >= img.y + img.height, "notice over photo");
             memset(s_gray4, 255, sizeof(s_gray4));
-            snap_render_label(&img, &m, s_gray4);
+            snap_render_label(&img, &m, s_gray4, false);
             snap_notice_frames(area, SNAP_CAPTION_PAIRING, s_mono, s_before);
             int ink = 0, overlap = 0;
             for (int i = 0; i < SNAP_GRAY4_BYTES; ++i) {
@@ -406,13 +417,13 @@ static void test_optional_fields(void)
                 const uint8_t diff = s_mono[i / 2] ^ s_before[i / 2];
                 if (diff & (i % 2 ? 15 : 240)) overlap += s_gray4[i] != 255;
             }
-            test_battery(area, "optional fields", NULL);
+            test_battery(&img, &m, "optional fields", NULL);
             if (mask == 7) {
                 snap_metadata_t long_line = m;
                 memset(long_line.exposure, '8', sizeof(long_line.exposure) - 1);
                 memset(s_gray4, 255, sizeof(s_gray4));
-                snap_render_label(&img, &long_line, s_gray4);
-                test_battery(area, "long exposure", NULL);
+                snap_render_label(&img, &long_line, s_gray4, false);
+                test_battery(&img, &long_line, "long exposure", NULL);
             }
             CHECK(!overlap && (ink > 0) == (lines > 0), "fields %d, case %d, overlap %d", mask, k, overlap);
         }
@@ -456,6 +467,16 @@ int main(int argc, char **argv)
         for (int p = 0; p < PRESET_COUNT; p++) test_develop(&img, p, NAMES[n], argc > 3 ? argv[3] : NULL);
         test_gray4(&img, NAMES[n], argc > 3 ? argv[3] : NULL);
         test_print(&img, NAMES[n], argc > 3 ? argv[3] : NULL);
+        if (img.width == 480 && img.height == 720) {
+            snap_image_t square;
+            snap_metadata_t m = SAMPLE;
+            m.city[0] = 0;
+            CHECK(snap_fit_photo(img.luma + 120 * 480, 480, 480, &m, s_fitted, &square), "fit square");
+            CHECK(snap_dither(&square, 4, s_tones, &s_work), "square gray4");
+            snap_render_gray4(&square, s_tones, s_gray4);
+            snap_render_label(&square, &m, s_gray4, false);
+            test_battery(&square, &m, "square", argc > 3 ? argv[3] : NULL);
+        }
         test_pgm_errors(file[n], len);
     }
     test_intro(argc > 3 ? argv[3] : NULL);

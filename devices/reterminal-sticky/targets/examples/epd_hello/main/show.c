@@ -113,7 +113,7 @@ static esp_err_t draw_caption(void) { return bsp_epd_update_changed(s_buffers.mo
 
 /* ---- Photo ---- */
 
-static esp_err_t prepare(const snap_image_t *photo, const snap_metadata_t *meta)
+static esp_err_t prepare(const snap_image_t *photo, const snap_metadata_t *meta, bool battery)
 {
     const buffers_t *b = &s_buffers;
     const int64_t start = esp_timer_get_time();
@@ -121,7 +121,7 @@ static esp_err_t prepare(const snap_image_t *photo, const snap_metadata_t *meta)
                     snap_dither(photo, 4, b->tones, b->work);
     ESP_RETURN_ON_FALSE(ok, ESP_ERR_INVALID_ARG, TAG, "photo rejected");
     snap_render_gray4(photo, b->tones, b->gray4);
-    snap_render_label(photo, meta, b->gray4);
+    snap_render_label(photo, meta, b->gray4, battery);
     ESP_LOGI(TAG, "prepared %dx%d in %d ms", photo->width, photo->height, elapsed_ms(start));
     return ESP_OK;
 }
@@ -148,7 +148,7 @@ static esp_err_t develop(const snap_image_t *photo)
     return ESP_OK;
 }
 
-esp_err_t show_develop(const snap_image_t *photo, const snap_metadata_t *meta)
+esp_err_t show_develop(const snap_image_t *photo, const snap_metadata_t *meta, bool battery)
 {
     show_wait();
     ESP_RETURN_ON_FALSE(snap_image_valid(photo), ESP_ERR_INVALID_ARG, TAG, "photo");
@@ -156,7 +156,7 @@ esp_err_t show_develop(const snap_image_t *photo, const snap_metadata_t *meta)
     s_intro = false;
     memset(s_buffers.mono, 0xFF, SNAP_MONO_BYTES);
     start_refresh(clear_panel);  /* takes about as long as preparing the photo */
-    const esp_err_t prepared = prepare(photo, meta);
+    const esp_err_t prepared = prepare(photo, meta, battery);
     ESP_RETURN_ON_ERROR(finish_refresh(), TAG, "clear to white");
     ESP_RETURN_ON_ERROR(prepared, TAG, "prepare");
     const esp_err_t developed = develop(photo);
@@ -165,11 +165,10 @@ esp_err_t show_develop(const snap_image_t *photo, const snap_metadata_t *meta)
     return ended;
 }
 
-esp_err_t show_fix(const snap_notice_t *battery)
+esp_err_t show_fix(void)
 {
     show_wait();
     ESP_RETURN_ON_FALSE(s_ready, ESP_ERR_INVALID_STATE, TAG, "nothing developed");
-    if (battery) snap_render_battery(*battery, s_buffers.gray4);
     return bsp_epd_update_gray4(s_buffers.gray4);
 }
 
@@ -207,8 +206,7 @@ esp_err_t show_history(const snap_image_t *photo, const snap_metadata_t *meta, b
     const buffers_t *b = &s_buffers;
     ESP_RETURN_ON_FALSE(snap_dither(photo, 4, b->tones, b->work), ESP_ERR_INVALID_ARG, TAG, "history tones");
     snap_render_gray4(photo, b->tones, b->gray4);
-    snap_render_label(photo, meta, b->gray4);
-    if (battery) snap_render_battery(snap_notice_area(photo, meta), b->gray4);
+    snap_render_label(photo, meta, b->gray4, battery);
     s_intro = false;
     return bsp_epd_update_gray4(b->gray4);
 }

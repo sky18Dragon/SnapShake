@@ -79,11 +79,57 @@ static void line(uint8_t *gray4, bool wide, const char *text, int size, int left
     }
 }
 
-void snap_render_label(const snap_image_t *img, const snap_metadata_t *meta, uint8_t *gray4)
+/* Two-pixel outline and a single remaining bar, optically centred on
+ * the 20 px prompt. Coordinates are in the viewer's orientation. */
+static bool low_cell(int x, int y)
+{
+    if (x < 0 || y < 0 || x >= 32 || y >= 18) return false;
+    if (x >= 30) return y >= 6 && y < 12;
+    const int dx = x < 15 ? x : 28 - x;
+    const int dy = y < 9 ? y : 17 - y;
+    if (dx < 0 || dx + dy < 2) return false;
+    return dx < 2 || dy < 2 || dx + dy == 4 || (x >= 4 && x < 8 && dy >= 4);
+}
+
+static void charge_prompt(uint8_t *gray4, bool wide, int right, int middle)
+{
+    const glyph_t *text = lookup(PROMPT_FONT, SNAP_CAPTION_BATTERY_ICON); /* 请充电 */
+    const int width = 32 + (text ? 8 + text->width : 0);
+    if (right < width || right > (wide ? SNAP_PANEL_H : SNAP_PANEL_W) ||
+        middle < 12 || middle > (wide ? SNAP_PANEL_W : SNAP_PANEL_H) - 12) return;
+    for (int y = -12; y < 12; ++y) {
+        for (int x = 0; x < width; ++x) {
+            if (!low_cell(x, y + 9) && !(text && dot(text, x - 40, y + text->height / 2))) continue;
+            const int i = pixel(wide, right - width + x, middle + y);
+            gray4[i / 4] &= (uint8_t)~(3 << (6 - 2 * (i & 3)));
+        }
+    }
+}
+
+void snap_render_label(const snap_image_t *img, const snap_metadata_t *meta, uint8_t *gray4, bool low_battery)
 {
     const snap_notice_t area = snap_notice_area(img, meta);
     const bool wide = area.wide;
     const char *fields[] = {meta->city, meta->model, meta->exposure};
+    /* The first line already reserves space for a notice. Anchor the
+     * charge mark to the print itself, independent of the panel edges. */
+    if (low_battery) {
+        const int panel_h = wide ? SNAP_PANEL_W : SNAP_PANEL_H;
+        int right = img->x + img->width;
+        /* An unusually narrow crop can end inside the first label. */
+        if (right < area.right - NOTICE_WIDTH + 100) right = area.right;
+        int middle;
+        if (meta->city[0] || meta->model[0]) middle = area.y + (wide ? 14 : 18);
+        else if (meta->exposure[0]) middle = area.y + (wide ? 10 : 12);
+        else {
+            /* Centre within a short footer, but keep the mark near a square print. */
+            const int end = img->y + img->height;
+            const int gap = (panel_h - end) / 2;
+            const int offset = wide ? 26 : 38;
+            middle = end + (gap < offset ? gap : offset);
+        }
+        charge_prompt(gray4, wide, right, middle);
+    }
     int y = area.y;
     for (int i = 0; i < 3; ++i) {
         if (!fields[i][0]) continue;
@@ -107,37 +153,6 @@ static bool valid_notice(snap_notice_t area)
     return area.version == 1 && area.wide <= 1 && area.right >= NOTICE_WIDTH &&
            area.right <= (area.wide ? SNAP_PANEL_H : SNAP_PANEL_W) &&
            area.y + NOTICE_HEIGHT <= (area.wide ? SNAP_PANEL_W : SNAP_PANEL_H);
-}
-
-/* Measure from the last pixel of the visible print, even after rotation.
- * On a very long caption, drop the text and fit the symbol into the
- * guaranteed 24 px outer margin. Never move the icon or cover a label. */
-void snap_render_battery(snap_notice_t area, uint8_t *gray4)
-{
-    if (!gray4 || !valid_notice(area)) return;
-    const glyph_t *g = lookup(PROMPT_FONT, SNAP_CAPTION_BATTERY_ICON); /* 请充电 */
-    const int right = (area.wide ? SNAP_PANEL_H : SNAP_PANEL_W) - 1;
-    const int bottom_margin = 10;
-    const int bottom = (area.wide ? SNAP_PANEL_W : SNAP_PANEL_H) - 1 - bottom_margin;
-    const int width = g ? 40 + 10 + g->width : 40;
-    bool compact = false;
-    for (int y = 0; y < NOTICE_HEIGHT && !compact; ++y) {
-        for (int x = 0; x < width + 4; ++x) {
-            const int i = pixel(area.wide, right - x, bottom - y);
-            if (((gray4[i / 4] >> (6 - 2 * (i & 3))) & 3) != 3) {
-                compact = true;
-                break;
-            }
-        }
-    }
-    for (int y = 0; y < NOTICE_HEIGHT; ++y) {
-        for (int x = 0; x < (compact ? 20 : width); ++x) {
-            const bool symbol = compact ? battery(2 * x, y * 3 / 2) : x < 40 && battery(x, y);
-            if (!symbol && (compact || !g || !dot(g, width - 1 - x, g->height - 1 - y))) continue;
-            const int i = pixel(area.wide, right - x, bottom - y);
-            gray4[i / 4] &= (uint8_t)~(3 << (6 - 2 * (i & 3)));
-        }
-    }
 }
 
 /* Differential mono refresh. Outside this rectangle the two buffers must
