@@ -460,11 +460,11 @@ static esp_err_t develop_photo(const camera_link_photo_t *photo, const snap_imag
         s_notice = pending;
         s_has_print = true;
     }
-    ESP_RETURN_ON_ERROR(show_develop(image, &photo->metadata), TAG, "develop");
+    ESP_RETURN_ON_ERROR(show_develop(image, &photo->metadata, s_warn), TAG, "develop");
     s_notice = area;
     if (moving) ESP_ERROR_CHECK_WITHOUT_ABORT(save(NVS_NOTICE, &area, sizeof(area)));
     wait_for_rest();
-    ESP_RETURN_ON_ERROR(show_fix(s_warn ? &area : NULL), TAG, "fix");
+    ESP_RETURN_ON_ERROR(show_fix(), TAG, "fix");
     remember_marker(s_warn);
     ESP_ERROR_CHECK_WITHOUT_ABORT(save(NVS_PRINTED, photo->name, sizeof(photo->name)));
     return ESP_OK;

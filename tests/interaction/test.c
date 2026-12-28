@@ -258,12 +258,23 @@ esp_err_t photo_decode(const uint8_t *j, size_t len, const snap_metadata_t *m, s
     return ESP_OK; }
 snap_notice_t snap_notice_area(const snap_image_t *i, const snap_metadata_t *m)
 { (void)i; (void)m; return (snap_notice_t){440, 618, 0, 1}; }
-esp_err_t show_develop(const snap_image_t *i, const snap_metadata_t *m)
-{ (void)i; (void)m; assert(decoded && !developing && mounts == reloads && !stores); developing = true; return ESP_OK; }
-esp_err_t show_fix(const snap_notice_t *battery) {
-    assert((battery != NULL) == IS("warn_print"));
-    if (battery) assert(battery->right == 440 && battery->y == 618);
-    assert(developing && mounts == reloads && !stores); developing = false; print = true; fixes++; last = SNAP_CAPTION_NONE; return ESP_OK; }
+esp_err_t show_develop(const snap_image_t *i, const snap_metadata_t *m, bool battery)
+{
+    (void)i; (void)m;
+    assert(battery == IS("warn_print"));
+    assert(decoded && !developing && mounts == reloads && !stores);
+    developing = true;
+    return ESP_OK;
+}
+esp_err_t show_fix(void)
+{
+    assert(developing && mounts == reloads && !stores);
+    developing = false;
+    print = true;
+    fixes++;
+    last = SNAP_CAPTION_NONE;
+    return ESP_OK;
+}
 void show_wait(void) {}
 void show_intro(snap_caption_t s) { assert(!print && !developing); seen[last = s] = true; notices++; }
 void show_caption(snap_caption_t s, snap_notice_t area)

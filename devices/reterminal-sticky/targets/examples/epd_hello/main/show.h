@@ -8,10 +8,10 @@
 
 /* Clear to white, then develop bottom-up in black and white (about 8 s).
  * A photo that cannot be shown is refused before the old one is cleared. */
-esp_err_t show_develop(const snap_image_t *photo, const snap_metadata_t *meta);
+esp_err_t show_develop(const snap_image_t *photo, const snap_metadata_t *meta, bool battery);
 
 /* Replace the developed photo with its 4-level grey version; it flashes. */
-esp_err_t show_fix(const snap_notice_t *battery);
+esp_err_t show_fix(void);
 
 /* First-use screens share a common illustration. No previous print may exist. */
 void show_intro(snap_caption_t status);

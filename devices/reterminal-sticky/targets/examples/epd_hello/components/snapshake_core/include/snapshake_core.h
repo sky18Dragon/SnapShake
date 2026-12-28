@@ -80,9 +80,8 @@ bool snap_pgm_parse(const uint8_t *data, size_t len, snap_image_t *out);
 bool snap_fit_photo(const uint8_t *src, int width, int height, const snap_metadata_t *meta,
                     uint8_t *out, snap_image_t *img);
 snap_notice_t snap_notice_area(const snap_image_t *img, const snap_metadata_t *meta);
-/* Add the low battery symbol and charge prompt at the bottom right of a gray print. */
-void snap_render_battery(snap_notice_t area, uint8_t *gray4);
-void snap_render_label(const snap_image_t *img, const snap_metadata_t *meta, uint8_t *gray4);
+/* Optional charge prompt shares the first label row in the final gray frame. */
+void snap_render_label(const snap_image_t *img, const snap_metadata_t *meta, uint8_t *gray4, bool low_battery);
 
 /* Floyd-Steinberg to `levels` (2 or 4) tones. out holds SNAP_PHOTO_PIXELS
  * values, 0 = black ... levels - 1 = white. */
