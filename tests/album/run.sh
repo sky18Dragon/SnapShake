@@ -9,13 +9,8 @@ mkdir "$out/tf"
 cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -g \
   -I"$c/snapshake_core/include" -I"$c/camera_link/include" -I"$app/main" \
   -c "$app/main/album.c" -o "$out/album.o"
-echo '#include "http_stubs.h"' >"$out/esp_http_client.h"
-echo '#include "http_stubs.h"' >"$out/esp_timer.h"
-json="${ARDUINOJSON_DIR:-$app/managed_components/bblanchon__arduinojson/src}"
 c++ -std=c++20 -Wall -Wextra -Werror -fsanitize=address,undefined -g \
-  -I"$out" -I"$root/tests/album" -I"$app/main" -I"$c/snapshake_core/include" \
-  -I"$c/camera_link/include" -I"$c/ricoh" -I"$c/camera" -I"$c/geo" -I"$json" \
-  "$c/ricoh/portable/GrApiParse.cpp" "$c/camera_link/original.cpp" \
+  -I"$app/main" -I"$c/snapshake_core/include" -I"$c/camera_link/include" \
   "$out/album.o" "$root/tests/album/test.cpp" -o "$out/test"
 (cd "$out/tf" && "$out/test")
 

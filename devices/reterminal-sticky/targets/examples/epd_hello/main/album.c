@@ -74,36 +74,22 @@ static bool find_id(const char *root, uint32_t from, bool newer, bool allocating
     return closedir(d) == 0 && ok;
 }
 
-static bool read_at(int fd, off_t at, uint8_t *p, size_t n)
+/* SNP2 stores only the header. The shared checksum covers that header
+ * and the exact preview bytes, now in the adjacent, PC-readable JPG. */
+static bool create_file(const char *name, const uint8_t *data, size_t size)
 {
-    return lseek(fd, at, SEEK_SET) == at && read(fd, p, n) == (ssize_t)n;
+    int fd = open(name, O_WRONLY | O_CREAT | O_EXCL, 0666);
+    if (fd < 0) return false;
+    bool ok = write(fd, data, size) == (ssize_t)size && fsync(fd) == 0;
+    if (close(fd)) ok = false;
+    if (!ok) unlink(name);
+    return ok;
 }
 
-/* Inspect outer JPEG segments, skipping embedded EXIF thumbnails. Reject
- * preview-sized responses even when the camera answers HTTP 200. */
-static bool original_ok(int fd, uint32_t size)
-{
-    uint8_t b[9];
-    if (size < 16 || !read_at(fd, 0, b, 2) || b[0] != 0xff || b[1] != 0xd8 ||
-        !read_at(fd, size - 2, b, 2) || b[0] != 0xff || b[1] != 0xd9) return false;
-    for (uint32_t at = 2; at + sizeof(b) < size && at < 1024 * 1024; ) {
-        if (!read_at(fd, at, b, sizeof(b)) || b[0] != 0xff) return false;
-        if (b[1] == 0xff) { ++at; continue; }
-        const uint32_t len = b[2] * 256 + b[3];
-        if (len < 2 || at + 2 + len >= size || b[1] == 0xda) return false;
-        if (b[1] >= 0xc0 && b[1] <= 0xc2) {
-            const int h = b[5] * 256 + b[6], w = b[7] * 256 + b[8];
-            return len >= 8 && h && w && (h > 720 || w > 720);
-        }
-        at += 2 + len;
-    }
-    return false;
-}
-
-bool album_store(const char *root, const camera_link_photo_t *p, camera_cancel_fn cancelled, album_pos_t *saved)
+bool album_store(const char *root, const camera_link_photo_t *p, album_pos_t *saved)
 {
     uint32_t id;
-    if (!p->jpeg || !p->length || p->length > CAMERA_PREVIEW_MAX || cancelled() ||
+    if (!p->jpeg || !p->length || p->length > CAMERA_PREVIEW_MAX ||
         !find_id(root, LAST_ID + 1, false, true, &id) || id >= LAST_ID) return false;
     ++id;
     char tmp[PATH_BYTES], jpg[PATH_BYTES], cache[PATH_BYTES], pending[PATH_BYTES];
@@ -111,33 +97,24 @@ bool album_store(const char *root, const camera_link_photo_t *p, camera_cancel_f
     path(jpg, root, id, "JPG");
     path(pending, root, id, "NEW");
     path(cache, root, id, "SNP");
-    int fd = open(tmp, O_RDWR | O_CREAT | O_EXCL, 0666);
-    if (fd < 0) return false;
-    const uint32_t bytes = camera_link_original(p->name, fd, cancelled);
-    bool ok = bytes && !cancelled() && fsync(fd) == 0 && lseek(fd, 0, SEEK_END) == (off_t)bytes &&
-              original_ok(fd, bytes);
-    if (close(fd)) ok = false;
-    if (!ok) { unlink(tmp); return false; }
 
-    uint8_t header[HEADER] = {'S','N','P','1', (uint8_t)p->metadata.orientation, (uint8_t)p->metadata.aspect};
-    put32(header + 8, bytes);
+    uint8_t header[HEADER] = {'S','N','P','2', (uint8_t)p->metadata.orientation, (uint8_t)p->metadata.aspect};
+    put32(header + 8, p->length);
     put32(header + 12, p->length);
     memcpy(header + CITY, p->metadata.city, 32);
     memcpy(header + MODEL, p->metadata.model, 40);
     memcpy(header + EXPOSURE, p->metadata.exposure, 56);
     const uint32_t checksum = tag(header, p->jpeg, p->length);
     put32(header + 16, checksum);
-    fd = open(pending, O_WRONLY | O_CREAT | O_EXCL, 0666);
-    if (fd < 0) { unlink(tmp); return false; }
-    ok = write(fd, header, HEADER) == HEADER &&
-         write(fd, p->jpeg, p->length) == (ssize_t)p->length && fsync(fd) == 0;
-    if (close(fd)) ok = false;
-    if (!ok || cancelled() || rename(tmp, jpg)) {
+
+    if (!create_file(tmp, p->jpeg, p->length)) return false;
+    if (!create_file(pending, header, HEADER)) { unlink(tmp); return false; }
+    /* Publish metadata last so a partial write never becomes a page. */
+    if (rename(tmp, jpg)) {
         unlink(tmp);
         unlink(pending);
         return false;
     }
-    /* Once published, never delete the original, even if the cache commit fails. */
     if (rename(pending, cache)) { unlink(pending); return false; }
     *saved = (album_pos_t){id, checksum};
     return true;
@@ -151,15 +128,24 @@ static bool read_record(const char *root, uint32_t id, uint8_t *buffer, camera_l
     path(file, root, id, "SNP");
     int fd = open(file, O_RDONLY);
     if (fd < 0) return false;
-    bool ok = read(fd, h, HEADER) == HEADER && !memcmp(h, "SNP1", 4);
+    bool ok = read(fd, h, HEADER) == HEADER;
+    const bool legacy = ok && !memcmp(h, "SNP1", 4);
     const size_t length = ok ? get32(h + 12) : 0;
-    ok = ok && length && length <= CAMERA_PREVIEW_MAX && h[5] <= SNAP_ASPECT_16_9 &&
+    ok = ok && (legacy || (!memcmp(h, "SNP2", 4) && get32(h + 8) == length)) &&
+         length && length <= CAMERA_PREVIEW_MAX && h[5] <= SNAP_ASPECT_16_9 &&
          (h[4] == 1 || h[4] == 3 || h[4] == 6 || h[4] == 8) &&
-         !h[MODEL-1] && !h[EXPOSURE-1] && !h[HEADER-1] &&
-         read(fd, buffer, length) == (ssize_t)length && tag(h, buffer, length) == get32(h + 16);
+         !h[MODEL-1] && !h[EXPOSURE-1] && !h[HEADER-1];
+    if (ok && legacy) ok = read(fd, buffer, length) == (ssize_t)length;
     if (close(fd) || !ok) return false;
     path(file, root, id, "JPG");
     if (stat(file, &info) || !S_ISREG(info.st_mode) || info.st_size != (off_t)get32(h + 8)) return false;
+    if (!legacy) {
+        fd = open(file, O_RDONLY);
+        if (fd < 0) return false;
+        ok = read(fd, buffer, length) == (ssize_t)length;
+        if (close(fd) || !ok) return false;
+    }
+    if (tag(h, buffer, length) != get32(h + 16)) return false;
     *p = (camera_link_photo_t){.jpeg = buffer, .length = length};
     p->metadata.orientation = h[4];
     p->metadata.aspect = (snap_aspect_t)h[5];
