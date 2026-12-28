@@ -105,3 +105,44 @@
 2026-12-28T21:50:09.597 I (19037) snapshake: preview: saved in 246 ms
 2026-12-28T21:50:09.666 I (19107) snapshake: tone 2000 Hz, 60 ms
 2026-12-28T21:50:09.846 I (19287) snapshake: tone 2000 Hz, 60 ms
+2026-12-28T21:50:39.855 I (49297) snapshake: event: timeout
+2026-12-28T21:50:39.876 I (49297) snapshake: battery sample 4189 mV, 0.0 mA, warn=0 blocked=0
+2026-12-28T21:50:39.976 I (49417) bsp_power: sleep, shake wake-up off
+2026-12-28T21:51:20.798 rst:0x5 (DSLEEP),boot:0xa (SPI_FAST_FLASH_BOOT)
+2026-12-28T21:51:21.019 I (110) app_init: Project name:     epd_hello
+2026-12-28T21:51:21.019 I (114) app_init: App version:      3812ec9
+2026-12-28T21:51:21.020 I (123) app_init: ELF file SHA256:  e3fa88cd2...
+2026-12-28T21:51:21.025 I (227) snapshake: started by key
+2026-12-28T21:51:21.044 I (257) snapshake: battery 4190 mV, 0.0 mA, 750.0 of 750.0 mAh
+2026-12-28T21:51:21.045 I (257) snapshake: since reset: 445 s, used 0.0 mAh, 0 shakes, 0 false wake-ups, 0 pauses
+2026-12-28T21:51:22.948 I (2177) snapshake: event: lock
+2026-12-28T21:51:22.960 I (2187) snapshake: shaking unlocked
+2026-12-28T21:51:23.038 I (2267) snapshake: tone 1600 Hz, 80 ms
+2026-12-28T21:51:23.120 I (2347) snapshake: tone 2400 Hz, 80 ms
+2026-12-28T21:51:27.978 I (7207) snapshake: event: previous
+2026-12-28T21:51:27.986 I (7207) snapshake: battery sample 4190 mV, 0.0 mA, warn=0 blocked=0
+2026-12-28T21:51:28.469 I (7697) bsp_epd: panel id 0x7F, busy 0: SSD1677
+2026-12-28T21:51:30.179 I (9407) bsp_epd: e-paper gray4 refresh in 1221 ms
+2026-12-28T21:51:30.191 I (9417) snapshake: history: page displayed
+2026-12-28T21:51:37.158 I (16387) snapshake: event: lock
+2026-12-28T21:51:37.169 I (16397) snapshake: shaking locked
+2026-12-28T21:51:37.248 I (16477) snapshake: tone 2400 Hz, 80 ms
+2026-12-28T21:51:37.328 I (16557) snapshake: tone 1600 Hz, 80 ms
+2026-12-28T21:51:40.122 I (19347) snapshake: event: shake status
+2026-12-28T21:51:40.122 I (19347) snapshake: shake status: locked
+2026-12-28T21:51:40.198 I (19427) snapshake: tone 2400 Hz, 80 ms
+2026-12-28T21:51:40.285 I (19507) snapshake: tone 1600 Hz, 80 ms
+2026-12-28T21:51:53.678 I (32907) snapshake: event: top key
+2026-12-28T21:51:53.686 I (32907) snapshake: battery sample 4190 mV, 0.0 mA, warn=0 blocked=0
+2026-12-28T21:51:53.772 I (32967) snapshake: tone 2000 Hz, 60 ms
+2026-12-28T21:51:53.772 I (32967) snapshake: fetch: protect print
+2026-12-28T21:51:59.861 I (39087) camera_link: photo list 1280 ms
+2026-12-28T21:52:00.668 I (39887) camera_link: camera hotspot off (read back)
+2026-12-28T21:52:00.671 I (39887) camera_link: ok: Bluetooth 1627 ms, hotspot 3120 ms, photo 1642 ms, off 438 ms
+2026-12-28T21:52:02.634 I (41857) bsp_epd: e-paper full refresh in 1659 ms
+2026-12-28T21:52:09.949 I (49177) snapshake: at rest after 1010 ms
+2026-12-28T21:52:11.290 I (50517) bsp_epd: e-paper gray4 refresh in 1221 ms
+2026-12-28T21:52:11.300 I (50527) snapshake: print: ESP_OK
+2026-12-28T21:52:11.548 I (50767) snapshake: preview: saved in 242 ms
+2026-12-28T21:52:11.609 I (50837) snapshake: tone 2000 Hz, 60 ms
+2026-12-28T21:52:11.789 I (51017) snapshake: tone 2000 Hz, 60 ms
