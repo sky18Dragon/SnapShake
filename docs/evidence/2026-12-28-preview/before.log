@@ -1,0 +1,15 @@
+2026-12-28T20:00:01.292 ESP-ROM:esp32s3-20210327
+2026-12-28T20:00:01.314 rst:0x1 (POWERON),boot:0xa (SPI_FAST_FLASH_BOOT)
+2026-12-28T20:00:01.685 I (372) esp_psram: Found 8MB PSRAM device
+2026-12-28T20:00:01.686 I (375) esp_psram: Speed: 80MHz
+2026-12-28T20:00:01.822 I (395) app_init: Application information:
+2026-12-28T20:00:01.823 I (399) app_init: Project name:     epd_hello
+2026-12-28T20:00:01.823 I (403) app_init: App version:      c350d54
+2026-12-28T20:00:01.824 I (407) app_init: Compile time:     Dec 28 2026 16:30:33
+2026-12-28T20:00:01.824 I (412) app_init: ELF file SHA256:  9856f0857...
+2026-12-28T20:00:01.825 I (416) app_init: ESP-IDF:          v6.0.2
+2026-12-28T20:00:01.833 I (459) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator
+2026-12-28T20:00:01.834 W (472) spi_flash: Detected size(32768k) larger than the size in the binary image header(16384k). Using the size in the binary image header.
+2026-12-28T20:00:01.903 I (616) snapshake: started by reset
+2026-12-28T20:00:01.940 I (636) snapshake: battery 4185 mV, 0.0 mA, 750.0 of 750.0 mAh
+2026-12-28T20:00:01.941 I (636) snapshake: before this reset: 413 s, used 0.0 mAh, 0 shakes, 0 false wake-ups, 0 pauses
