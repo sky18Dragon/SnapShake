@@ -1,0 +1,7 @@
+## lib/ricoh dependencies (whitelisted, CLAUDE.md section 1; versions as R-Core-2)
+dependencies:
+  idf:
+    version: ">=6.0,<6.3"
+  h2zero/esp-nimble-cpp: "==2.5.0"
+  # /v1/props and /v1/photos parsing (selfie app)
+  bblanchon/arduinojson: "^7.0.0"
