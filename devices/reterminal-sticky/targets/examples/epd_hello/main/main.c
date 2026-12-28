@@ -50,9 +50,10 @@ static const char *TAG = "snapshake";
 #define NVS_NOTICE       "notice"   /* safe refresh area on the current print */
 #define NVS_PRINTED      "printed"  /* latest camera print, independent of browsing */
 #define NVS_BATTERY      "battmark" /* only whether a charge prompt is on screen */
+#define NVS_POWER_TRACE  "powertrace"
 #define NVS_ALBUM        "album1"
 
-typedef enum { EVENT_TIMEOUT, EVENT_SHAKE, EVENT_KEY, EVENT_LOCK, EVENT_PAIR, EVENT_PREV, EVENT_NEXT } event_t;
+typedef enum { EVENT_TIMEOUT, EVENT_SHAKE, EVENT_KEY, EVENT_LOCK, EVENT_PAIR, EVENT_PREV, EVENT_NEXT, EVENT_STATUS } event_t;
 
 /* What happened since the last reset. Unplugging USB ends the serial log, so
  * every user wake-up also saves a report to flash for the next reset. */
@@ -78,7 +79,7 @@ static bool s_marked, s_warn;
 static snap_caption_t s_status;
 static uint32_t s_clear_after, s_changed_at;
 static atomic_bool s_cancel;
-static RTC_DATA_ATTR bool s_paused;
+static RTC_DATA_ATTR time_t s_pause_until;
 static snap_notice_t s_notice;
 static RTC_DATA_ATTR report_t s_report;
 static RTC_DATA_ATTR time_t s_since;
@@ -269,8 +270,31 @@ static void pause_feedback(void)
 {
     ESP_ERROR_CHECK(codecraft_config_start());
     load_display();
-    s_paused = true;
+    s_pause_until = time(NULL) + SNAP_WAKE_PAUSE_S;
     if (!s_marked) feedback(SNAP_CAPTION_PAUSED, 0);
+}
+
+static uint32_t pause_left(void)
+{
+    if (!s_pause_until) return 0;
+    const time_t left = s_pause_until - time(NULL);
+    return left > 0 && left <= SNAP_WAKE_PAUSE_S ? (uint32_t)left : 0;
+}
+
+static void shake_status(bool paired)
+{
+    if (!paired) { beep_failed(); return; }
+    const bool paused = pause_left() != 0;
+    ESP_LOGI(TAG, "shake status: %s", s_locked ? "locked" : paused ? "paused" : "ready");
+    if (s_locked) {
+        beep(2400, 80);
+        beep(1600, 80);
+    } else if (paused) {
+        beep_times(3, 80);
+    } else {
+        beep(1600, 80);
+        beep(2400, 80);
+    }
 }
 
 static void toggle_lock(void)
@@ -282,6 +306,7 @@ static void toggle_lock(void)
         return;
     }
     s_locked = wanted;
+    s_pause_until = 0;
     ESP_LOGI(TAG, "shaking %s", s_locked ? "locked" : "unlocked");
     feedback(s_locked ? SNAP_CAPTION_LOCKED : SNAP_CAPTION_UNLOCKED, FEEDBACK_MS);
     beep(s_locked ? 2400 : 1600, 80);
@@ -296,10 +321,26 @@ static void button_edge(bsp_button_id_t id, bool pressed, void *arg)
 
 static bool cancelled(void) { return atomic_load(&s_cancel); }
 
+/* A blocking BLE call can outlast the hint deadline. Keep the worker
+ * alive until notified, and finish its tone before any result sound. */
+static atomic_bool s_hint_finished;
+
+static void wait_hint(void *arg)
+{
+    (void)arg;
+    if (!ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(8000))) {
+        if (!cancelled()) beep(1800, 40);
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    }
+    atomic_store(&s_hint_finished, true);
+    vTaskDelete(NULL);
+}
+
 static event_t wait_event(snap_keys_t *keys, bool paired)
 {
     snap_shake_t shake = {0};
     const uint32_t start = now_ms();
+    snap_press_t status = {0};
     while (now_ms() - start < STANDBY_MS || keys->top.down || keys->combo.down || s_side) {
         const uint32_t now = now_ms();
         if (s_clear_after && now - s_changed_at >= s_clear_after) restore();
@@ -315,6 +356,17 @@ static event_t wait_event(snap_keys_t *keys, bool paired)
         const bool top = bsp_button_pressed(BSP_BUTTON_AI);
         const bool down = bsp_button_pressed(BSP_BUTTON_DOWN);
         const bool up = bsp_button_pressed(BSP_BUTTON_UP);
+        if (!keys->consumed && !top && !keys->top.down && !keys->combo.down && up && down) {
+            s_side = EVENT_TIMEOUT;
+            if (snap_press_update(&status, true, now, 600) == SNAP_PRESS_LONG) {
+                keys->consumed = true;
+                return EVENT_STATUS;
+            }
+            vTaskDelay(pdMS_TO_TICKS(SAMPLE_MS));
+            continue;
+        }
+        if (status.down) keys->consumed = true;
+        status.down = false;
         /* Act on release. A held Down can still become Down + Top for
          * replacement. Swallow both releases after a chord or a busy key. */
         if (keys->consumed || top || keys->top.down || keys->combo.down || (up && down)) {
@@ -339,7 +391,7 @@ static event_t wait_event(snap_keys_t *keys, bool paired)
         default: break;
         }
         snap_accel_t a;
-        if (!s_locked && paired && !top && !down && !up && !keys->consumed && read_accel(&a) &&
+        if (!s_locked && paired && !top && !down && !up && !keys->consumed && !pause_left() && read_accel(&a) &&
             snap_shake_update(&shake, a, now)) return EVENT_SHAKE;
         vTaskDelay(pdMS_TO_TICKS(SAMPLE_MS));
     }
@@ -557,9 +609,26 @@ static void print_newest(void)
     char printed[CAMERA_LINK_NAME_BYTES] = "";
     if (!load(NVS_PRINTED, printed, sizeof(printed))) printed[0] = '\0';
     ESP_LOGI(TAG, "fetch: %s", s_has_print ? "protect print" : "first print");
+    TaskHandle_t hint = NULL;
+    atomic_store(&s_hint_finished, false);
+    if (xTaskCreate(wait_hint, "fetch_hint", 3072, NULL, 3, &hint) != pdPASS) {
+        ESP_LOGW(TAG, "wait hint unavailable");
+        hint = NULL;
+    }
     feedback(SNAP_CAPTION_CONNECTING, 0);
     const bool retry = s_history.pending && printed[0] && bsp_sd_present();
     const camera_link_result_t fetched = camera_link_fetch(printed, &photo, progress, cancelled, retry);
+    snap_image_t image;
+    const esp_err_t decoded = fetched == CAMERA_LINK_OK && !cancelled()
+        ? photo_decode(photo.jpeg, photo.length, &photo.metadata, &image) : ESP_FAIL;
+    if (hint) {
+        xTaskNotifyGive(hint);
+        while (!atomic_load(&s_hint_finished)) vTaskDelay(1);
+    }
+    if (fetched == CAMERA_LINK_HOTSPOT_UNCONFIRMED) {
+        report_failure(fetched);
+        return;
+    }
     if (fetched == CAMERA_LINK_CANCELLED || cancelled()) {
         cancel_fetch();
         return;
@@ -569,42 +638,74 @@ static void print_newest(void)
         report_failure(fetched);
         return;
     }
-    snap_image_t image;
-    const esp_err_t decoded = photo_decode(photo.jpeg, photo.length, &photo.metadata, &image);
-    if (cancelled()) {
-        cancel_fetch();
-        return;
-    }
     if (retry && !strncmp(printed, photo.name, sizeof(printed))) {
         /* Backfill without changing the displayed page or its cursor. */
         if (decoded != ESP_OK) { storage_warning(); return; }
-        const album_pos_t pos = store_preview(&photo);
-        if (!pos.id) { storage_warning(); return; }
-        if (!s_history.position.id) s_history.position = pos;
-        s_history.pending = 0;
-        if (save(NVS_ALBUM, &s_history, sizeof(s_history)) != ESP_OK) storage_warning();
-        else beep_done();
-        return;
+    } else {
+        const esp_err_t err = decoded == ESP_OK ? develop_photo(&photo, &image) : decoded;
+        ESP_LOGI(TAG, "print: %s", esp_err_to_name(err));
+        if (err != ESP_OK) {
+            report_failure(CAMERA_LINK_FAILED);
+            return;
+        }
+        s_status = SNAP_CAPTION_NONE;
+        s_clear_after = 0;
+        s_history = (history_t){.pending = 1};
+        ESP_ERROR_CHECK_WITHOUT_ABORT(save(NVS_ALBUM, &s_history, sizeof(s_history)));
     }
-    const esp_err_t err = decoded == ESP_OK ? develop_photo(&photo, &image) : decoded;
-    ESP_LOGI(TAG, "print: %s", esp_err_to_name(err));
-    if (err != ESP_OK) {
-        report_failure(CAMERA_LINK_FAILED);
-        return;
-    }
-    s_status = SNAP_CAPTION_NONE;
-    s_clear_after = 0;
-    /* Persist retry intent before the completion tones and card I/O. */
-    s_history = (history_t){.pending = 1};
-    ESP_ERROR_CHECK_WITHOUT_ABORT(save(NVS_ALBUM, &s_history, sizeof(s_history)));
-    beep_done();
     const album_pos_t pos = store_preview(&photo);
-    if (pos.id) {
-        s_history = (history_t){.position = pos};
-        if (save(NVS_ALBUM, &s_history, sizeof(s_history)) == ESP_OK) return;
+    if (!pos.id) { storage_warning(); return; }
+    history_t committed = s_history;
+    if (!committed.position.id) committed.position = pos;
+    committed.pending = 0;
+    if (save(NVS_ALBUM, &committed, sizeof(committed)) != ESP_OK) {
+        storage_warning();
+        return;
     }
-    vTaskDelay(pdMS_TO_TICKS(200));
-    storage_warning();
+    s_history = committed;
+    beep_done();
+}
+
+/* USB removal ends serial capture. Retain the most recent discharge
+ * episode, writing only on transitions, never on every gauge sample. */
+typedef struct {
+    int mv, ma10;
+} power_point_t;
+
+typedef struct {
+    power_point_t warning, cutoff, recovery;
+} power_trace_t;
+
+static power_trace_t s_trace;
+
+static void trace_power(const bsp_gauge_t *gauge, bool blocked)
+{
+    const power_point_t point = {gauge->voltage_mv, gauge->current_ma10};
+    bool changed = false;
+    if (s_warn && (!s_trace.warning.mv || s_trace.recovery.mv)) {
+        s_trace = (power_trace_t){.warning = point};
+        changed = true;
+    }
+    if (blocked && !s_trace.cutoff.mv) {
+        s_trace.cutoff = point;
+        changed = true;
+    }
+    if (!s_warn && s_trace.warning.mv && !s_trace.recovery.mv &&
+        (point.ma10 > 0 || point.mv >= CLEAR_BATTERY_MV)) {
+        s_trace.recovery = point;
+        changed = true;
+    }
+    if (changed) ESP_ERROR_CHECK_WITHOUT_ABORT(save(NVS_POWER_TRACE, &s_trace, sizeof(s_trace)));
+}
+
+static void load_power_trace(void)
+{
+    if (!load(NVS_POWER_TRACE, &s_trace, sizeof(s_trace))) s_trace = (power_trace_t){0};
+    if (!s_trace.warning.mv) return;
+    if (!s_trace.recovery.mv) s_warn = true;
+    ESP_LOGI(TAG, "last battery episode (mV, 0.1mA; 0 mV = missing): warn %d/%d, cutoff %d/%d, recovery %d/%d",
+             s_trace.warning.mv, s_trace.warning.ma10, s_trace.cutoff.mv, s_trace.cutoff.ma10,
+             s_trace.recovery.mv, s_trace.recovery.ma10);
 }
 
 /* Keep the original radio cutoff separate from the earlier visual warning.
@@ -615,7 +716,11 @@ static bool sample_battery(void)
     if (bsp_gauge_read(&gauge) != ESP_OK || gauge.voltage_mv <= 0) return false;
     const bool discharging = gauge.current_ma10 <= 0;
     s_warn = discharging && gauge.voltage_mv < (s_warn ? CLEAR_BATTERY_MV : WARN_BATTERY_MV);
-    return discharging && gauge.voltage_mv < LOW_BATTERY_MV;
+    const bool blocked = discharging && gauge.voltage_mv < LOW_BATTERY_MV;
+    trace_power(&gauge, blocked);
+    ESP_LOGI(TAG, "battery sample %d mV, %.1f mA, warn=%d blocked=%d", gauge.voltage_mv,
+             gauge.current_ma10 / 10.0, s_warn, blocked);
+    return blocked;
 }
 
 /* Runs on a state change only. A stored cursor must still identify this
@@ -663,10 +768,11 @@ void app_main(void)
         /* No pairing, fetch, sound or 30 s standby on a maintenance wake. */
         ESP_ERROR_CHECK(codecraft_config_start());
         load_display();
+        load_power_trace();
         if (!load(NVS_LOCK, &s_locked, sizeof(s_locked))) s_locked = false;
         sample_battery();
-        if (s_paused && !s_warn) restore();
-        s_paused = false;
+        if (s_pause_until && !s_warn) restore();
+        s_pause_until = 0;
         sync_battery_mark();
         sleep_now(s_locked || !camera_link_paired(), 0);
     }
@@ -675,6 +781,7 @@ void app_main(void)
 
     ESP_ERROR_CHECK(codecraft_config_start());
     load_display();
+    load_power_trace();
     ESP_ERROR_CHECK(bsp_button_init(button_edge, NULL));
     if (imu == ESP_OK) ESP_ERROR_CHECK_WITHOUT_ABORT(bsp_imu_start_sampling());
     if (wake == BSP_WAKE_MOTION) s_report.shakes++;
@@ -682,8 +789,8 @@ void app_main(void)
     if (!load(NVS_LOCK, &s_locked, sizeof(s_locked))) s_locked = false;
 
     bool paired = camera_link_paired();  /* reads NVS only, no radio */
-    if (wake == BSP_WAKE_RESET || s_paused) {
-        s_paused = false;
+    if (wake == BSP_WAKE_RESET) {
+        s_pause_until = 0;
         sample_battery();
         if (!s_has_print && !s_warn) restore();
         sync_battery_mark();
@@ -704,14 +811,22 @@ void app_main(void)
         keys.combo.down = true;
     for (;;) {
         const event_t event = wait_event(&keys, paired);
-        static const char *const EVENT_NAMES[] = {"timeout", "shake", "top key", "lock", "pair", "previous", "next"};
+        static const char *const EVENT_NAMES[] = {"timeout", "shake", "top key", "lock", "pair", "previous", "next", "shake status"};
         ESP_LOGI(TAG, "event: %s", EVENT_NAMES[event]);
         s_report.shakes += event == EVENT_SHAKE;
         switch (event) {
         case EVENT_TIMEOUT:
             sample_battery();
             sync_battery_mark();
-            sleep_now(s_locked || !paired, 0);
+            const uint32_t remaining = pause_left();
+            if (s_pause_until && !remaining) {
+                s_pause_until = 0;
+                if (!s_warn) restore();
+            }
+            sleep_now(s_locked || !paired, remaining);
+        case EVENT_STATUS:
+            shake_status(paired);
+            break;
         case EVENT_PREV:
         case EVENT_NEXT:
             if (!battery_low()) browse(event == EVENT_NEXT);
@@ -729,6 +844,7 @@ void app_main(void)
             break;
         case EVENT_KEY:
         case EVENT_SHAKE:
+            if (event == EVENT_KEY) s_pause_until = 0;
             if (!paired) {
                 pair_camera(false);
                 paired = camera_link_paired();

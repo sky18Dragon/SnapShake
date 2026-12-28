@@ -2,8 +2,8 @@
  * One RICOH GR IV: pair it over Bluetooth and fetch its newest photo over its
  * own hotspot. Blocking; call everything from one task, after NVS is ready.
  *
- * The hotspot is switched off before camera_link_fetch() returns, whatever the
- * result. Its name and passphrase stay in RAM and are never logged.
+ * After any enable attempt, fetch checks for hotspot shutdown before
+ * returning, including on cancellation. An unconfirmed shutdown is an error. Its name and passphrase stay in RAM and are never logged.
  */
 #pragma once
 
@@ -31,6 +31,7 @@ typedef enum {
     CAMERA_LINK_CANCELLED,
     CAMERA_LINK_PAIR_TIMEOUT,
     CAMERA_LINK_SAVE_FAILED,
+    CAMERA_LINK_HOTSPOT_UNCONFIRMED,
 } camera_link_result_t;
 
 typedef enum {
