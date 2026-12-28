@@ -250,6 +250,40 @@ static const snap_metadata_t SAMPLE = {
     .city = "上海", .model = "RICOH GR IV", .exposure = "f/5.6   1/250s   ISO 400"
 };
 
+static void test_battery(snap_notice_t area, const char *name, const char *dir)
+{
+    static uint8_t marked[SNAP_GRAY4_BYTES];
+    memcpy(marked, s_gray4, sizeof(marked));
+    snap_notice_t bad = area;
+    bad.version = 2;
+    snap_render_battery(bad, marked);
+    CHECK(!memcmp(s_gray4, marked, sizeof(marked)), "bad battery geometry accepted");
+    snap_render_battery(area, marked);
+    const int w = area.wide ? 800 : 480, h = area.wide ? 480 : 800;
+    int icon = 0, text = 0, overlap = 0, corner = 0;
+    FILE *f = NULL;
+    if (dir) {
+        char path[512];
+        snprintf(path, sizeof(path), "%s/battery_%s.pgm", dir, name);
+        f = fopen(path, "wb");
+        CHECK(f, "could not open %s", path);
+        if (f) fprintf(f, "P5\n%d %d\n255\n", w, h);
+    }
+    for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
+        const int col = area.wide ? 479 - y : x, row = area.wide ? x : y;
+        const int v = tone_at(marked, col, row), old = tone_at(s_gray4, col, row);
+        if (f) fputc(v * 85, f);
+        if (v == old) continue;
+        overlap += old != 3 || v != 0 || x < w - 108 || y < h - 20;
+        corner += x == w - 1 && y == h - 1;
+        if (x >= w - 40) ++icon;
+        else ++text;
+    }
+    if (f) fclose(f);
+    CHECK(!overlap && corner == 1 && icon > 60, "battery %s: %d %d %d", name, icon, text, overlap);
+    if (strcmp(name, "long exposure")) CHECK(text > 100, "missing charge prompt %s", name);
+}
+
 static void test_print(const snap_image_t *source, const char *name, const char *dir)
 {
     snap_image_t img;
@@ -292,6 +326,7 @@ static void test_print(const snap_image_t *source, const char *name, const char 
         }
     }
     if (f) fclose(f);
+    test_battery(area, name, dir);
     CHECK(!bad && rows[0] && rows[1] && rows[2], "%s misplaced pixels %d or missing text", name, bad);
     for (int c = 0; c < SNAP_CAPTION_COUNT; ++c) {
         snap_notice_frames(area, c, s_mono, s_before);
@@ -370,6 +405,14 @@ static void test_optional_fields(void)
                 ink += s_gray4[i] != 255;
                 const uint8_t diff = s_mono[i / 2] ^ s_before[i / 2];
                 if (diff & (i % 2 ? 15 : 240)) overlap += s_gray4[i] != 255;
+            }
+            test_battery(area, "optional fields", NULL);
+            if (mask == 7) {
+                snap_metadata_t long_line = m;
+                memset(long_line.exposure, '8', sizeof(long_line.exposure) - 1);
+                memset(s_gray4, 255, sizeof(s_gray4));
+                snap_render_label(&img, &long_line, s_gray4);
+                test_battery(area, "long exposure", NULL);
             }
             CHECK(!overlap && (ink > 0) == (lines > 0), "fields %d, case %d, overlap %d", mask, k, overlap);
         }

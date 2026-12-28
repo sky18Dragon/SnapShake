@@ -20,6 +20,7 @@ for scenario in guide pair cancel timeout offline download retry shake_lock low 
                 first_off first_missing first_invalid pair_missing pair_reject pair_save cancel_wait first_cancel \
                 cancel_late cancel_decode cancel_retry charging recharge combo_abort busy_key locked_key \
                 previous next page_pair page_end busy_down page_bad no_card write_fail retry_save history_top \
-                history_offline page_held down_chord upgrade; do
+                history_offline page_held down_chord upgrade warn_print low_missing low_corrupt first_low \
+                timer_warn timer_charge timer_same timer_locked timer_hold timer_clear timer_error timer_normal; do
     "$out/controller" "$scenario"
 done

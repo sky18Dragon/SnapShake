@@ -40,12 +40,16 @@ static const char *TAG = "snapshake";
 #define BEEP_HZ          2000  /* 400 to 600 Hz cannot be heard on this buzzer */
 #define BEEP_GAP_MS      120
 #define REST_HINT_MS     1500
+#define BATTERY_CHECK_S  (2 * 60 * 60)
+#define WARN_BATTERY_MV  3650  /* provisional, not a charge percentage */
+#define CLEAR_BATTERY_MV 3750  /* avoid toggling on small voltage rebounds */
 #define LOW_BATTERY_MV   3500  /* first estimate, not measured under load */
 #define NVS_SPACE        "snapshake"
 #define NVS_LOCK         "lock"
 #define NVS_REPORT       "report"
 #define NVS_NOTICE       "notice"   /* safe refresh area on the current print */
 #define NVS_PRINTED      "printed"  /* latest camera print, independent of browsing */
+#define NVS_BATTERY      "battmark" /* only whether a charge prompt is on screen */
 #define NVS_ALBUM        "album1"
 
 typedef enum { EVENT_TIMEOUT, EVENT_SHAKE, EVENT_KEY, EVENT_LOCK, EVENT_PAIR, EVENT_PREV, EVENT_NEXT } event_t;
@@ -70,6 +74,7 @@ static uint8_t *s_preview;
 static event_t s_side;
 
 static bool s_has_print, s_locked, s_replacing;
+static bool s_marked, s_warn;
 static snap_caption_t s_status;
 static uint32_t s_clear_after, s_changed_at;
 static atomic_bool s_cancel;
@@ -129,7 +134,8 @@ static _Noreturn void sleep_now(bool locked, uint32_t pause_s)
     if (!on_motion) bsp_imu_stop();
     camera_link_stop();
     show_wait();
-    bsp_power_sleep(on_motion, pause_s);
+    /* A motion pause must still end on its own shorter deadline. */
+    bsp_power_sleep(on_motion, pause_s ? pause_s : BATTERY_CHECK_S);
 }
 
 /* The motion that woke us is already under way; watch whether it goes on. */
@@ -153,7 +159,7 @@ static bool confirm_shake(void)
 
 /* Returns only for a real shake. Motion wake-up is off while locked, so the
  * device is unlocked here. */
-static void pause_feedback(bool pause);
+static void pause_feedback(void);
 
 static void require_shake(void)
 {
@@ -164,7 +170,7 @@ static void require_shake(void)
     ESP_LOGI(TAG, "%s, back to sleep%s", moved ? "false wake-up" : "interrupt not from the IMU",
              pause ? ", shaking paused" : "");
     s_report.pauses += pause;
-    if (pause) pause_feedback(true);
+    if (pause) pause_feedback();
     sleep_now(false, pause ? SNAP_WAKE_PAUSE_S : 0);
 }
 
@@ -222,12 +228,22 @@ static void update_report(bool reset)
  * may have only the filename, with no versioned notice geometry. */
 static void load_display(void)
 {
+    if (!load(NVS_BATTERY, &s_marked, sizeof(s_marked))) s_marked = false;
+    s_warn = s_marked;
     char name[CAMERA_LINK_NAME_BYTES];
     bool known = load(NVS_PRINTED, name, sizeof(name)) && name[0];
     if (!load(NVS_ALBUM, &s_history, sizeof(s_history)))
         s_history = (history_t){.pending = known && name[0] != '!'};
     if (!load(NVS_NOTICE, &s_notice, sizeof(s_notice))) s_notice = (snap_notice_t){0};
     s_has_print = s_history.position.id || s_notice.version || known;
+}
+
+static void remember_marker(bool visible)
+{
+    if (visible == s_marked) return;
+    s_marked = visible;
+    ESP_ERROR_CHECK_WITHOUT_ABORT(save(NVS_BATTERY, &s_marked, sizeof(s_marked)));
+    ESP_LOGI(TAG, "battery mark %s", visible ? "on" : "off");
 }
 
 static void feedback(snap_caption_t status, uint32_t timeout)
@@ -239,6 +255,7 @@ static void feedback(snap_caption_t status, uint32_t timeout)
     s_clear_after = timeout;
     s_changed_at = now_ms();
     show_intro(status);
+    remember_marker(status == SNAP_CAPTION_LOW_BATTERY);
 }
 
 static void restore(void)
@@ -248,13 +265,12 @@ static void restore(void)
                  s_locked ? SNAP_CAPTION_LOCKED : SNAP_CAPTION_PAIRED, 0);
 }
 
-static void pause_feedback(bool pause)
+static void pause_feedback(void)
 {
     ESP_ERROR_CHECK(codecraft_config_start());
     load_display();
-    s_paused = pause;
-    if (pause) feedback(SNAP_CAPTION_PAUSED, 0);
-    else restore();
+    s_paused = true;
+    if (!s_marked) feedback(SNAP_CAPTION_PAUSED, 0);
 }
 
 static void toggle_lock(void)
@@ -448,7 +464,8 @@ static esp_err_t develop_photo(const camera_link_photo_t *photo, const snap_imag
     s_notice = area;
     if (moving) ESP_ERROR_CHECK_WITHOUT_ABORT(save(NVS_NOTICE, &area, sizeof(area)));
     wait_for_rest();
-    ESP_RETURN_ON_ERROR(show_fix(), TAG, "fix");
+    ESP_RETURN_ON_ERROR(show_fix(s_warn ? &area : NULL), TAG, "fix");
+    remember_marker(s_warn);
     ESP_ERROR_CHECK_WITHOUT_ABORT(save(NVS_PRINTED, photo->name, sizeof(photo->name)));
     return ESP_OK;
 }
@@ -520,13 +537,14 @@ static void browse(bool newer)
     }
     snap_image_t image;
     if (result != ALBUM_OK || photo_decode(photo.jpeg, photo.length, &photo.metadata, &image) != ESP_OK ||
-        show_history(&image, &photo.metadata) != ESP_OK) {
+        show_history(&image, &photo.metadata, s_warn) != ESP_OK) {
         storage_warning();
         return;
     }
     s_has_print = true;
     s_clear_after = 0;
     s_status = SNAP_CAPTION_NONE;
+    remember_marker(s_warn);
     s_history.position = selected;
     if (save(NVS_ALBUM, &s_history, sizeof(s_history)) != ESP_OK) storage_warning();
     ESP_LOGI(TAG, "history: page displayed");
@@ -589,15 +607,45 @@ static void print_newest(void)
     storage_warning();
 }
 
-/* The radio needs far more current than the panel. Charging counts as fine. */
-static bool battery_low(void)
+/* Keep the original radio cutoff separate from the earlier visual warning.
+ * A failed read must not make a charge mark disappear. */
+static bool sample_battery(void)
 {
     bsp_gauge_t gauge;
-    if (bsp_gauge_read(&gauge) != ESP_OK) return false;
-    if (gauge.voltage_mv >= LOW_BATTERY_MV || gauge.current_ma10 > 0) return false;
-    ESP_LOGW(TAG, "battery low: %d mV", gauge.voltage_mv);
-    feedback(SNAP_CAPTION_LOW_BATTERY, 0);
+    if (bsp_gauge_read(&gauge) != ESP_OK || gauge.voltage_mv <= 0) return false;
+    const bool discharging = gauge.current_ma10 <= 0;
+    s_warn = discharging && gauge.voltage_mv < (s_warn ? CLEAR_BATTERY_MV : WARN_BATTERY_MV);
+    return discharging && gauge.voltage_mv < LOW_BATTERY_MV;
+}
+
+/* Runs on a state change only. A stored cursor must still identify this
+ * exact print. Never substitute another page or overlay a mono refresh. */
+static void sync_battery_mark(void)
+{
+    if (s_marked == s_warn) return;
+    if (!s_has_print) {
+        if (s_warn) feedback(SNAP_CAPTION_LOW_BATTERY, 0);
+        else restore();
+        return;
+    }
+    if (!s_history.position.id || !bsp_sd_present()) return;
+    show_wait();
+    if (!s_preview) s_preview = heap_caps_malloc(CAMERA_PREVIEW_MAX, MALLOC_CAP_SPIRAM);
+    if (!s_preview || bsp_sd_mount() != ESP_OK) return;
+    camera_link_photo_t photo;
+    const bool current = album_current(BSP_SD_ROOT, s_history.position, s_preview, &photo);
+    if (bsp_sd_unmount() != ESP_OK || !current) return;
+    snap_image_t image;
+    if (photo_decode(photo.jpeg, photo.length, &photo.metadata, &image) == ESP_OK &&
+        show_history(&image, &photo.metadata, s_warn) == ESP_OK) remember_marker(s_warn);
+}
+
+static bool battery_low(void)
+{
+    if (!sample_battery()) return false;
+    ESP_LOGW(TAG, "battery low: operation blocked");
     beep_low_battery();
+    sync_battery_mark();
     return true;
 }
 
@@ -612,8 +660,15 @@ void app_main(void)
 
     if (wake == BSP_WAKE_MOTION) require_shake();
     if (wake == BSP_WAKE_TIMER) {
-        if (s_paused) pause_feedback(false);
-        sleep_now(false, 0);
+        /* No pairing, fetch, sound or 30 s standby on a maintenance wake. */
+        ESP_ERROR_CHECK(codecraft_config_start());
+        load_display();
+        if (!load(NVS_LOCK, &s_locked, sizeof(s_locked))) s_locked = false;
+        sample_battery();
+        if (s_paused && !s_warn) restore();
+        s_paused = false;
+        sync_battery_mark();
+        sleep_now(s_locked || !camera_link_paired(), 0);
     }
 
     s_guard = (snap_wake_guard_t){0};
@@ -627,10 +682,11 @@ void app_main(void)
     if (!load(NVS_LOCK, &s_locked, sizeof(s_locked))) s_locked = false;
 
     bool paired = camera_link_paired();  /* reads NVS only, no radio */
-    if (wake == BSP_WAKE_RESET && !s_has_print) restore();
-    if (s_paused) {
+    if (wake == BSP_WAKE_RESET || s_paused) {
         s_paused = false;
-        restore();
+        sample_battery();
+        if (!s_has_print && !s_warn) restore();
+        sync_battery_mark();
     }
     s_side = wake == BSP_WAKE_UP_KEY ? EVENT_PREV : wake == BSP_WAKE_DOWN_KEY ? EVENT_NEXT : EVENT_TIMEOUT;
     snap_keys_t keys = {.top = {.down = wake == BSP_WAKE_KEY}};
@@ -653,6 +709,8 @@ void app_main(void)
         s_report.shakes += event == EVENT_SHAKE;
         switch (event) {
         case EVENT_TIMEOUT:
+            sample_battery();
+            sync_battery_mark();
             sleep_now(s_locked || !paired, 0);
         case EVENT_PREV:
         case EVENT_NEXT:
