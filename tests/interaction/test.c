@@ -1,5 +1,7 @@
 #include <stdlib.h>
 #include <string.h>
+#include "album.h"
+#include "bsp_sd.h"
 #include "bsp_power.h"
 #include "bsp_button.h"
 #include "bsp_buzzer.h"
@@ -17,6 +19,8 @@ static uint32_t ms;
 static bool paired, print, swap, timer_wake;
 static bool decoded, developing;
 static uint32_t tones[16], notes[16];
+static int pages, reads, stores, mounts, unmounts, positions;
+static bool viewing;
 static int fetches, pairs, fixes, notices, saved, beeps, locked;
 static bsp_button_cb_t edge;
 static snap_caption_t last;
@@ -32,6 +36,12 @@ void nvs_close(nvs_handle_t n) { (void)n; }
 esp_err_t nvs_get_blob(nvs_handle_t n, const char *key, void *out, size_t *size)
 {
     (void)n;
+    if (print && !IS("upgrade") && !strcmp(key, "album1")) {
+        assert(*size == 12);
+        uint32_t state[3] = {3, 77, IS("retry_save")};
+        memcpy(out, state, sizeof(state));
+        return ESP_OK;
+    }
     if (IS("locked_key") && !strcmp(key, "lock")) {
         *(bool *)out = true;
         locked = 1;
@@ -52,6 +62,7 @@ esp_err_t nvs_get_blob(nvs_handle_t n, const char *key, void *out, size_t *size)
 esp_err_t nvs_set_blob(nvs_handle_t n, const char *key, const void *in, size_t size)
 {
     (void)n; (void)size;
+    if (!strcmp(key, "album1")) positions++;
     if (!strcmp(key, "printed")) {
         saved++;
         assert(!strcmp(in, IS("swap_legacy") ? "!" : swap || IS("pair") ? "" : "new"));
@@ -61,7 +72,11 @@ esp_err_t nvs_set_blob(nvs_handle_t n, const char *key, const void *in, size_t s
 }
 esp_err_t bsp_power_hold(void) { return ESP_OK; }
 bsp_wake_t bsp_power_wake_source(void)
-{ return timer_wake ? BSP_WAKE_TIMER : IS("guide") ? BSP_WAKE_RESET : (IS("guard") || IS("motion")) ? BSP_WAKE_MOTION : BSP_WAKE_KEY; }
+{
+    if (IS("previous") || IS("page_bad") || IS("page_end") || IS("history_top") ||
+        IS("history_offline") || IS("page_pair") || IS("page_held")) return BSP_WAKE_UP_KEY;
+    if (IS("next") || IS("down_chord")) return BSP_WAKE_DOWN_KEY;
+    return timer_wake ? BSP_WAKE_TIMER : IS("guide") ? BSP_WAKE_RESET : (IS("guard") || IS("motion")) ? BSP_WAKE_MOTION : BSP_WAKE_KEY; }
 esp_err_t bsp_imu_init(void) { return ESP_OK; }
 esp_err_t bsp_imu_take_wake_event(bool *m) { *m = true; return ESP_OK; }
 esp_err_t bsp_imu_start_sampling(void) { return ESP_OK; }
@@ -83,6 +98,12 @@ esp_err_t bsp_button_init(bsp_button_cb_t cb, void *arg)
 { (void)arg; edge = cb; return ESP_OK; }
 bool bsp_button_pressed(bsp_button_id_t id)
 {
+    if (IS("busy_down") && fetches && ms < 2000) return id == BSP_BUTTON_DOWN;
+    if (IS("page_pair") && ms >= 800 && ms < 940) return id == BSP_BUTTON_DOWN;
+    if (IS("page_held") && ms < 2000) return id == BSP_BUTTON_UP;
+    if (IS("history_top") && ms >= 900 && ms < 1010) return id == BSP_BUTTON_AI;
+    if (IS("down_chord") && ms < 3400) return id == BSP_BUTTON_DOWN || (id == BSP_BUTTON_AI && ms > 250);
+    if (IS("down_chord") && ms >= 3600 && ms < 3800) return id == BSP_BUTTON_DOWN;
     if (swap) {
         if (ms < 3300) return id != BSP_BUTTON_UP;
         if (ms >= 3500 && ms < 3660 && !IS("expire"))
@@ -118,12 +139,15 @@ camera_link_result_t camera_link_pair(camera_progress_fn progress, camera_cancel
     paired = true;
     return CAMERA_LINK_OK;
 }
-camera_link_result_t camera_link_fetch(const char *known, camera_link_photo_t *p, camera_progress_fn progress, camera_cancel_fn cancelled)
+camera_link_result_t camera_link_fetch(const char *known, camera_link_photo_t *p, camera_progress_fn progress, camera_cancel_fn cancelled, camera_archive_fn archive, bool retry_known)
 {
+    assert(retry_known == (IS("retry_save") || IS("upgrade")));
     assert(paired && !strcmp(known, !print ? "" : fixes ? "new" : "old"));
     if (!print) assert(last == SNAP_CAPTION_CONNECTING);
     assert(!cancelled());
     fetches++;
+    if (IS("history_top")) return CAMERA_LINK_NO_NEW;
+    if (IS("busy_down")) { edge(BSP_BUTTON_DOWN, true, NULL); return CAMERA_LINK_CANCELLED; }
     if (IS("first_off")) return CAMERA_LINK_OFF;
     if (IS("first_missing")) return CAMERA_LINK_NOT_FOUND;
     if (IS("first_invalid")) return CAMERA_LINK_BOND_REJECTED;
@@ -142,10 +166,44 @@ camera_link_result_t camera_link_fetch(const char *known, camera_link_photo_t *p
     if (IS("interrupted") || (IS("retry") && fetches == 1)) return CAMERA_LINK_FAILED;
     if (IS("cancel_late")) edge(BSP_BUTTON_DOWN, true, NULL);
     *p = (camera_link_photo_t){.name = "new"};
+    if (retry_known) strcpy(p->name, "old");
+    if (!cancelled()) archive(p, cancelled);
     return CAMERA_LINK_OK;
 }
+bool bsp_sd_present(void) { return !IS("no_card"); }
+esp_err_t bsp_sd_mount(void) { assert(mounts == unmounts); mounts++; return ESP_OK; }
+esp_err_t bsp_sd_unmount(void) { unmounts++; return ESP_OK; }
+bool album_store(const char *root, const camera_link_photo_t *p, camera_cancel_fn stop, album_pos_t *out)
+{
+    (void)root; (void)p;
+    assert(decoded && !stop() && mounts > unmounts);
+    stores++;
+    *out = (album_pos_t){4, 100};
+    return !IS("write_fail");
+}
+album_result_t album_step(const char *root, album_pos_t from, bool newer, uint8_t *buf,
+                          camera_link_photo_t *p, album_pos_t *out)
+{
+    (void)root;
+    assert(mounts > unmounts && from.id == (reads ? 2u : 3u));
+    assert(newer == (IS("next") || reads != 0));
+    reads++;
+    if (IS("page_end")) return ALBUM_END;
+    if (IS("page_bad")) return ALBUM_ERROR;
+    *out = (album_pos_t){newer ? from.id+1 : from.id-1, 99};
+    *p = (camera_link_photo_t){.jpeg = buf, .length = 1};
+    viewing = true;
+    return ALBUM_OK;
+}
+esp_err_t show_history(const snap_image_t *image, const snap_metadata_t *meta)
+{
+    (void)image; (void)meta;
+    assert(viewing && decoded && !developing && mounts == unmounts);
+    pages++;
+    return ESP_OK;
+}
 esp_err_t photo_decode(const uint8_t *j, size_t len, const snap_metadata_t *m, snap_image_t *i)
-{ (void)j; (void)len; (void)m; *i = (snap_image_t){0};
+{ (void)j; (void)len; (void)m; *i = (snap_image_t){.luma = (const uint8_t *)"test"};
     if (IS("decode_error")) return ESP_FAIL;
     if (IS("cancel_decode")) edge(BSP_BUTTON_DOWN, true, NULL);
     decoded = true;
@@ -163,7 +221,18 @@ void show_caption(snap_caption_t s, snap_notice_t area)
 _Noreturn void bsp_power_sleep(bool motion, uint32_t timer)
 {
     if (timer_wake) {
-        assert(!timer && motion && last == SNAP_CAPTION_NONE && !notices && !fetches);
+        assert(mounts == unmounts);
+    if (IS("page_bad") || IS("page_end")) assert(!pages && !positions && !fetches && reads == 1 && beeps == 1);
+    if (IS("page_pair")) assert(pages == 2 && positions == 2 && !fetches);
+    if (IS("previous") || IS("next") || IS("page_held") || IS("history_offline") || IS("history_top"))
+        assert(pages == 1 && positions == 1 && !saved && fetches == IS("history_top"));
+    if (IS("down_chord")) assert(!reads && !fetches && !pairs && beeps == 2);
+    if (IS("busy_down")) assert(!reads && !stores && fetches == 1 && beeps == 2);
+    if (IS("retry_save") || IS("upgrade")) assert(stores == 1 && !fixes && !saved && positions == 1);
+    if (IS("write_fail") || IS("no_card")) assert(fixes == 1 && beeps == 4 && tones[3] == 450);
+    if (IS("no_card")) assert(!mounts && !stores);
+    if (fixes && !IS("no_card")) assert(stores == 1);
+    assert(!timer && motion && last == SNAP_CAPTION_NONE && !notices && !fetches);
         puts("interaction guard_resume   PASSED");
         exit(0);
     }
@@ -180,6 +249,17 @@ _Noreturn void bsp_power_sleep(bool motion, uint32_t timer)
         app_main();
         abort();
     }
+    assert(mounts == unmounts);
+    if (IS("page_bad") || IS("page_end")) assert(!pages && !positions && !fetches && reads == 1 && beeps == 1);
+    if (IS("page_pair")) assert(pages == 2 && positions == 2 && !fetches);
+    if (IS("previous") || IS("next") || IS("page_held") || IS("history_offline") || IS("history_top"))
+        assert(pages == 1 && positions == 1 && !saved && fetches == IS("history_top"));
+    if (IS("down_chord")) assert(!reads && !fetches && !pairs && beeps == 2);
+    if (IS("busy_down")) assert(!reads && !stores && fetches == 1 && beeps == 2);
+    if (IS("retry_save") || IS("upgrade")) assert(stores == 1 && !fixes && !saved && positions == 1);
+    if (IS("write_fail") || IS("no_card")) assert(fixes == 1 && beeps == 4 && tones[3] == 450);
+    if (IS("no_card")) assert(!mounts && !stores);
+    if (fixes && !IS("no_card")) assert(stores == 1);
     assert(!timer && motion == (paired && !locked) && !developing);
     if (IS("guide") || IS("cancel")) assert(notices && !paired && last == SNAP_CAPTION_NONE);
     if (IS("pair")) assert(paired && last == SNAP_CAPTION_PAIRED && beeps == 2);
@@ -226,7 +306,7 @@ _Noreturn void bsp_power_sleep(bool motion, uint32_t timer)
     }
     if (print && !IS("download") && !IS("first_repeat")) assert(!notices);
     if (IS("download") || IS("retry") || IS("first_repeat") || IS("cancel_retry") || IS("recharge") || IS("charging")) assert(fixes == 1 && saved == 1);
-    else assert(!fixes);
+    else if (!IS("no_card") && !IS("write_fail")) assert(!fixes);
     if (!paired) assert(!fetches);
     printf("interaction %-14s PASSED\n", scenario);
     exit(0);
@@ -239,6 +319,7 @@ int main(int argc, char **argv)
     print = paired = !IS("guide") && !IS("pair") && !IS("cancel") && !IS("timeout");
     if (!strncmp(scenario, "pair_", 5)) print = paired = false;
     if (!strncmp(scenario, "first_", 6)) print = false;
+    if (IS("history_offline")) paired = false;
     swap = IS("abort") || IS("expire") || !strncmp(scenario, "swap", 4);
     app_main();
     return 1;

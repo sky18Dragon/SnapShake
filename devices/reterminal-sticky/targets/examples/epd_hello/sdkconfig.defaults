@@ -17,6 +17,11 @@ CONFIG_SPIRAM_SPEED_80M=y
 
 # SnapShake: Bluetooth and Wi-Fi do not fit the default 1 MB partition.
 CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y
+# Keep the installed factory partition and NVS layout with FATFS and HTTP.
+CONFIG_COMPILER_OPTIMIZATION_SIZE=y
+# The original-download client only talks to the fixed GR HTTP endpoint.
+# Omit its unused HTTPS transport. There are no cloud or redirect targets.
+CONFIG_ESP_HTTP_CLIENT_ENABLE_HTTPS=n
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=10240
 
 # SnapShake: start sampling the IMU while the user is still shaking. Measured

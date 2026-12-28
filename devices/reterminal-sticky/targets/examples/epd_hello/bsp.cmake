@@ -9,6 +9,7 @@ set(CODECRAFT_BSP_SOURCES
     "src/bsp_i2c1.c"
     "src/bsp_imu.c"
     "src/bsp_power.c"
+    "src/bsp_sd.c"
 )
 set(CODECRAFT_BSP_REQUIRES codecraft_config
     esp_driver_gpio
@@ -17,6 +18,8 @@ set(CODECRAFT_BSP_REQUIRES codecraft_config
     esp_driver_spi
     esp_hw_support
     esp_timer
+    fatfs
+    esp_driver_sdspi
     freertos
     log
 )

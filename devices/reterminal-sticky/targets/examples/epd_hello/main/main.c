@@ -3,18 +3,23 @@
  *
  * Top key held 2 s: lock or unlock shaking. Down + top held 3 s: confirm replacement. */
 #include <inttypes.h>
-#include <time.h>
 #include <stdatomic.h>
+#include <string.h>
+#include <time.h>
+
+#include "album.h"
 
 #include "bsp_button.h"
 #include "bsp_buzzer.h"
 #include "bsp_gauge.h"
 #include "bsp_imu.h"
 #include "bsp_power.h"
+#include "bsp_sd.h"
 #include "camera_link.h"
 #include "codecraft_config.h"
 #include "esp_attr.h"
 #include "esp_check.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -40,9 +45,10 @@ static const char *TAG = "snapshake";
 #define NVS_LOCK         "lock"
 #define NVS_REPORT       "report"
 #define NVS_NOTICE       "notice"   /* safe refresh area on the current print */
-#define NVS_PRINTED      "printed"  /* name of the photo on the panel */
+#define NVS_PRINTED      "printed"  /* latest camera print, independent of browsing */
+#define NVS_ALBUM        "album1"
 
-typedef enum { EVENT_TIMEOUT, EVENT_SHAKE, EVENT_KEY, EVENT_LOCK, EVENT_PAIR } event_t;
+typedef enum { EVENT_TIMEOUT, EVENT_SHAKE, EVENT_KEY, EVENT_LOCK, EVENT_PAIR, EVENT_PREV, EVENT_NEXT } event_t;
 
 /* What happened since the last reset. Unplugging USB ends the serial log, so
  * every user wake-up also saves a report to flash for the next reset. */
@@ -53,6 +59,17 @@ typedef struct {
     uint32_t false_wakes;
     uint32_t pauses;
 } report_t;
+
+typedef struct {
+    album_pos_t position;
+    uint32_t pending;  /* retry a missing original when a card is inserted */
+} history_t;
+
+static history_t s_history;
+static uint8_t *s_preview;
+static album_pos_t s_archived;
+static snap_image_t s_decoded;
+static event_t s_side;
 
 static bool s_has_print, s_locked, s_replacing;
 static snap_caption_t s_status;
@@ -208,8 +225,11 @@ static void update_report(bool reset)
 static void load_display(void)
 {
     char name[CAMERA_LINK_NAME_BYTES];
+    bool known = load(NVS_PRINTED, name, sizeof(name)) && name[0];
+    if (!load(NVS_ALBUM, &s_history, sizeof(s_history)))
+        s_history = (history_t){.pending = known && name[0] != '!'};
     if (!load(NVS_NOTICE, &s_notice, sizeof(s_notice))) s_notice = (snap_notice_t){0};
-    s_has_print = s_notice.version || (load(NVS_PRINTED, name, sizeof(name)) && name[0]);
+    s_has_print = s_history.position.id || s_notice.version || known;
 }
 
 static void feedback(snap_caption_t status, uint32_t timeout)
@@ -266,7 +286,7 @@ static event_t wait_event(snap_keys_t *keys, bool paired)
 {
     snap_shake_t shake = {0};
     const uint32_t start = now_ms();
-    while (now_ms() - start < STANDBY_MS || keys->top.down || keys->combo.down) {
+    while (now_ms() - start < STANDBY_MS || keys->top.down || keys->combo.down || s_side) {
         const uint32_t now = now_ms();
         if (s_clear_after && now - s_changed_at >= s_clear_after) restore();
         if (!paired && cancelled() && (s_status == SNAP_CAPTION_PAIR_TIMEOUT ||
@@ -275,9 +295,29 @@ static event_t wait_event(snap_keys_t *keys, bool paired)
                                        s_status == SNAP_CAPTION_SAVE_FAILED)) {
             restore();
             beep_cancel();
+            keys->consumed = true;
+            atomic_store(&s_cancel, false);
         }
         const bool top = bsp_button_pressed(BSP_BUTTON_AI);
         const bool down = bsp_button_pressed(BSP_BUTTON_DOWN);
+        const bool up = bsp_button_pressed(BSP_BUTTON_UP);
+        /* Act on release. A held Down can still become Down + Top for
+         * replacement. Swallow both releases after a chord or a busy key. */
+        if (keys->consumed || top || keys->top.down || keys->combo.down || (up && down)) {
+            s_side = EVENT_TIMEOUT;
+            if (up && (top || down || keys->consumed)) keys->consumed = true;
+        } else if (up || down) {
+            s_side = up ? EVENT_PREV : EVENT_NEXT;
+        } else if (s_side) {
+            const event_t turn = s_side;
+            s_side = EVENT_TIMEOUT;
+            atomic_store(&s_cancel, false);
+            return turn;
+        }
+        if (keys->consumed && up) {
+            vTaskDelay(pdMS_TO_TICKS(SAMPLE_MS));
+            continue;
+        }
         switch (snap_keys_update(keys, top, down, now)) {
         case SNAP_KEY_SWAP: return EVENT_PAIR;
         case SNAP_KEY_LOCK: return EVENT_LOCK;
@@ -285,7 +325,7 @@ static event_t wait_event(snap_keys_t *keys, bool paired)
         default: break;
         }
         snap_accel_t a;
-        if (!s_locked && paired && !top && !down && !keys->consumed && read_accel(&a) &&
+        if (!s_locked && paired && !top && !down && !up && !keys->consumed && read_accel(&a) &&
             snap_shake_update(&shake, a, now)) return EVENT_SHAKE;
         vTaskDelay(pdMS_TO_TICKS(SAMPLE_MS));
     }
@@ -366,6 +406,8 @@ static void pair_camera(bool replace)
             char unseen[CAMERA_LINK_NAME_BYTES] = {0};
             if (s_has_print && !s_notice.version) unseen[0] = '!';
             ESP_ERROR_CHECK_WITHOUT_ABORT(save(NVS_PRINTED, unseen, sizeof(unseen)));
+            s_history.pending = 0;
+            ESP_ERROR_CHECK_WITHOUT_ABORT(save(NVS_ALBUM, &s_history, sizeof(s_history)));
             feedback(replace ? SNAP_CAPTION_CHANGED : SNAP_CAPTION_PAIRED, replace ? FEEDBACK_MS : 0);
             beep_done();
             return;
@@ -440,6 +482,67 @@ static void cancel_fetch(void)
     beep_cancel();
 }
 
+/* The callback runs on this task while the camera hotspot is available.
+ * Never perform card I/O in a button callback or while the EPD worker runs. */
+static void archive_received(const camera_link_photo_t *photo, camera_cancel_fn stop)
+{
+    if (stop() || !bsp_sd_present()) return;
+    if (photo_decode(photo->jpeg, photo->length, &photo->metadata, &s_decoded) != ESP_OK) {
+        s_decoded = (snap_image_t){0};
+        return;
+    }
+    show_wait();
+    if (stop() || bsp_sd_mount() != ESP_OK) return;
+    const uint32_t start = now_ms();
+    const bool saved = album_store(BSP_SD_ROOT, photo, stop, &s_archived);
+    const esp_err_t off = bsp_sd_unmount();
+    if (!saved || off != ESP_OK) s_archived = (album_pos_t){0};
+    ESP_LOGI(TAG, "archive: %s in %" PRIu32 " ms", s_archived.id ? "saved" : "failed", now_ms() - start);
+}
+
+static void storage_warning(void)
+{
+    ESP_LOGW(TAG, "TF unavailable or archive incomplete");
+    beep(1600, 450);
+}
+
+static void browse(bool newer)
+{
+    show_wait();
+    if (!s_preview) s_preview = heap_caps_malloc(CAMERA_PREVIEW_MAX, MALLOC_CAP_SPIRAM);
+    if (!s_preview || bsp_sd_mount() != ESP_OK) {
+        storage_warning();
+        return;
+    }
+    camera_link_photo_t photo;
+    album_pos_t selected;
+    album_result_t result = album_step(BSP_SD_ROOT, s_history.position, newer, s_preview, &photo, &selected);
+    if (bsp_sd_unmount() != ESP_OK) result = ALBUM_ERROR;
+    if (result == ALBUM_END) {
+        beep(1600, 100);
+        return;
+    }
+    snap_image_t image;
+    if (result != ALBUM_OK || photo_decode(photo.jpeg, photo.length, &photo.metadata, &image) != ESP_OK ||
+        show_history(&image, &photo.metadata) != ESP_OK) {
+        storage_warning();
+        return;
+    }
+    s_has_print = true;
+    s_clear_after = 0;
+    s_status = SNAP_CAPTION_NONE;
+    s_history.position = selected;
+    if (save(NVS_ALBUM, &s_history, sizeof(s_history)) != ESP_OK) storage_warning();
+    ESP_LOGI(TAG, "history: page displayed");
+}
+
+static void remember_archive(void)
+{
+    s_history.position = s_archived;
+    s_history.pending = !s_archived.id;
+    ESP_ERROR_CHECK_WITHOUT_ABORT(save(NVS_ALBUM, &s_history, sizeof(s_history)));
+}
+
 /* The panel keeps the old photo until the new one is decoded. */
 static void print_newest(void)
 {
@@ -448,7 +551,11 @@ static void print_newest(void)
     if (!load(NVS_PRINTED, printed, sizeof(printed))) printed[0] = '\0';
     ESP_LOGI(TAG, "fetch: %s", s_has_print ? "protect print" : "first print");
     feedback(SNAP_CAPTION_CONNECTING, 0);
-    const camera_link_result_t fetched = camera_link_fetch(printed, &photo, progress, cancelled);
+    s_archived = (album_pos_t){0};
+    s_decoded = (snap_image_t){0};
+    const bool retry = s_history.pending && printed[0] && bsp_sd_present();
+    const camera_link_result_t fetched = camera_link_fetch(printed, &photo, progress, cancelled,
+                                                          archive_received, retry);
     if (fetched == CAMERA_LINK_CANCELLED || cancelled()) {
         cancel_fetch();
         return;
@@ -458,8 +565,19 @@ static void print_newest(void)
         report_failure(fetched);
         return;
     }
-    snap_image_t image;
-    const esp_err_t decoded = photo_decode(photo.jpeg, photo.length, &photo.metadata, &image);
+    if (retry && !strncmp(printed, photo.name, sizeof(printed))) {
+        /* Backfill the last unsaved print without fading the current page. */
+        if (!s_archived.id) storage_warning();
+        else {
+            if (!s_history.position.id) s_history.position = s_archived;
+            s_history.pending = 0;
+            ESP_ERROR_CHECK_WITHOUT_ABORT(save(NVS_ALBUM, &s_history, sizeof(s_history)));
+            beep_done();
+        }
+        return;
+    }
+    snap_image_t image = s_decoded;
+    const esp_err_t decoded = image.luma ? ESP_OK : photo_decode(photo.jpeg, photo.length, &photo.metadata, &image);
     if (cancelled()) {
         cancel_fetch();
         return;
@@ -472,7 +590,12 @@ static void print_newest(void)
     }
     s_status = SNAP_CAPTION_NONE;
     s_clear_after = 0;
+    remember_archive();
     beep_done();
+    if (!s_archived.id) {
+        vTaskDelay(pdMS_TO_TICKS(200));
+        storage_warning();
+    }
 }
 
 /* The radio needs far more current than the panel. Charging counts as fine. */
@@ -491,7 +614,7 @@ void app_main(void)
 {
     ESP_ERROR_CHECK(bsp_power_hold());
     const bsp_wake_t wake = bsp_power_wake_source();
-    static const char *const WAKE_NAMES[] = {"reset", "key", "motion", "timer"};
+    static const char *const WAKE_NAMES[] = {"reset", "key", "motion", "timer", "up", "down"};
     ESP_LOGI(TAG, "started by %s", WAKE_NAMES[wake]);
     const esp_err_t imu = bsp_imu_init();
     if (imu != ESP_OK) ESP_LOGE(TAG, "shaking unavailable: %s", esp_err_to_name(imu));
@@ -518,25 +641,32 @@ void app_main(void)
         s_paused = false;
         restore();
     }
+    s_side = wake == BSP_WAKE_UP_KEY ? EVENT_PREV : wake == BSP_WAKE_DOWN_KEY ? EVENT_NEXT : EVENT_TIMEOUT;
     snap_keys_t keys = {.top = {.down = wake == BSP_WAKE_KEY}};
     if (wake == BSP_WAKE_MOTION && paired && !s_locked && !battery_low()) {
         beep_ok();
         print_newest();
-        keys.consumed = bsp_button_pressed(BSP_BUTTON_AI) || bsp_button_pressed(BSP_BUTTON_DOWN);
+        keys.consumed = bsp_button_pressed(BSP_BUTTON_AI) || bsp_button_pressed(BSP_BUTTON_DOWN) ||
+                        bsp_button_pressed(BSP_BUTTON_UP);
     }
 
     vTaskDelay(pdMS_TO_TICKS(KEY_SETTLE_MS));
     /* Include startup time when both buttons are already down at wake. */
-    if (wake == BSP_WAKE_KEY && bsp_button_pressed(BSP_BUTTON_AI) && bsp_button_pressed(BSP_BUTTON_DOWN))
+    if ((wake == BSP_WAKE_KEY || wake == BSP_WAKE_DOWN_KEY) &&
+        bsp_button_pressed(BSP_BUTTON_AI) && bsp_button_pressed(BSP_BUTTON_DOWN))
         keys.combo.down = true;
     for (;;) {
         const event_t event = wait_event(&keys, paired);
-        static const char *const EVENT_NAMES[] = {"timeout", "shake", "top key", "lock", "pair"};
+        static const char *const EVENT_NAMES[] = {"timeout", "shake", "top key", "lock", "pair", "previous", "next"};
         ESP_LOGI(TAG, "event: %s", EVENT_NAMES[event]);
         s_report.shakes += event == EVENT_SHAKE;
         switch (event) {
         case EVENT_TIMEOUT:
             sleep_now(s_locked || !paired, 0);
+        case EVENT_PREV:
+        case EVENT_NEXT:
+            if (!battery_low()) browse(event == EVENT_NEXT);
+            break;
         case EVENT_LOCK:
             if (paired) toggle_lock();
             else restore();
@@ -558,10 +688,10 @@ void app_main(void)
                 beep_ok();
                 print_newest();
             }
-            // A key held during a blocking fetch is not a new press.
-            if (bsp_button_pressed(BSP_BUTTON_AI) || bsp_button_pressed(BSP_BUTTON_DOWN))
-                keys = (snap_keys_t){.consumed = true};
             break;
         }
+        // A key held during a blocking operation is not a new press.
+        if (bsp_button_pressed(BSP_BUTTON_AI) || bsp_button_pressed(BSP_BUTTON_DOWN) ||
+            bsp_button_pressed(BSP_BUTTON_UP)) keys = (snap_keys_t){.consumed = true};
     }
 }

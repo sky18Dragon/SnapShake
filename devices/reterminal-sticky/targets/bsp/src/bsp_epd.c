@@ -257,6 +257,35 @@ static esp_err_t epd_identify(void)
     return ssd2677 ? ESP_ERR_NOT_SUPPORTED : ESP_OK;
 }
 
+/* One bus for the life of this boot. Card I/O must not turn the display on.
+ * The caller serializes all transfers and waits for the display worker. */
+esp_err_t bsp_epd_bus_init(void)
+{
+    static bool initialized;
+    if (initialized) return ESP_OK;
+    const gpio_config_t idle = {
+        .pin_bit_mask = 1ULL << BSP_PIN_EPD_CS | 1ULL << BSP_PIN_SD_CS | 1ULL << BSP_PIN_SD_PWR,
+        .mode = GPIO_MODE_OUTPUT,
+    };
+    esp_err_t err = gpio_set_level(BSP_PIN_SD_PWR, 0);
+    if (err == ESP_OK) err = gpio_set_level(BSP_PIN_SD_CS, 1);
+    if (err == ESP_OK) err = gpio_set_level(BSP_PIN_EPD_CS, 1);
+    if (err == ESP_OK) err = gpio_config(&idle);
+    if (err != ESP_OK) return err;
+    const spi_bus_config_t bus = {
+        .sclk_io_num = BSP_PIN_EPD_SCLK,
+        .mosi_io_num = BSP_PIN_EPD_MOSI,
+        .miso_io_num = BSP_PIN_EPD_MISO,  /* shared with the microSD card */
+        .quadwp_io_num = -1,
+        .quadhd_io_num = -1,
+        .data4_io_num = -1, .data5_io_num = -1, .data6_io_num = -1, .data7_io_num = -1,
+        .max_transfer_sz = 4096,
+    };
+    err = spi_bus_initialize(EPD_HOST, &bus, SPI_DMA_CH_AUTO);
+    initialized = err == ESP_OK;
+    return err;
+}
+
 static esp_err_t epd_init(void)
 {
     if (s_ready) return ESP_OK;
@@ -269,7 +298,8 @@ static esp_err_t epd_init(void)
         .pin_bit_mask = 1ULL << BSP_PIN_EPD_BUSY,
         .mode = GPIO_MODE_INPUT,
     };
-    esp_err_t err = gpio_config(&out);
+    esp_err_t err = bsp_epd_bus_init();
+    if (err == ESP_OK) err = gpio_config(&out);
     /* Deselect the microSD slot on the shared bus. Measured on a device: with
      * this pin floating the panel misses commands and never refreshes. */
     if (err == ESP_OK) err = gpio_set_level(BSP_PIN_SD_CS, 1);
@@ -277,14 +307,6 @@ static esp_err_t epd_init(void)
     if (err == ESP_OK) err = gpio_set_level(BSP_PIN_EPD_EN, 1);
     if (err == ESP_OK) err = gpio_set_level(BSP_PIN_EPD_RST, 1);
     if (err != ESP_OK) return err;
-    const spi_bus_config_t bus = {
-        .sclk_io_num = BSP_PIN_EPD_SCLK,
-        .mosi_io_num = BSP_PIN_EPD_MOSI,
-        .miso_io_num = BSP_PIN_EPD_MISO,  /* shared with the microSD card */
-        .quadwp_io_num = -1,
-        .quadhd_io_num = -1,
-        .max_transfer_sz = EPD_CHUNK_BYTES,
-    };
     const spi_device_interface_config_t dev = {
         .mode = 0,
         .clock_speed_hz = BSP_EPD_SPI_HZ,
@@ -293,9 +315,6 @@ static esp_err_t epd_init(void)
     };
     s_chunk = heap_caps_malloc(EPD_CHUNK_BYTES, MALLOC_CAP_DMA);
     if (!s_chunk) return ESP_ERR_NO_MEM;
-    err = spi_bus_initialize(EPD_HOST, &bus, SPI_DMA_CH_AUTO);
-    /* The shared bus is board-owned and must already match this configuration. */
-    if (err == ESP_ERR_INVALID_STATE) err = ESP_OK;
     if (err == ESP_OK) err = epd_identify();
     if (err == ESP_OK) err = spi_bus_add_device(EPD_HOST, &dev, &s_spi);
     if (err != ESP_OK) {

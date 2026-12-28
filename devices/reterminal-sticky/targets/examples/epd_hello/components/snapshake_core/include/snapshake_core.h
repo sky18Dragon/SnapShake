@@ -50,7 +50,7 @@ typedef struct {
     char exposure[56];
 } snap_metadata_t;
 
-/* Only this geometry survives sleep. No photo metadata is persisted. */
+/* NVS keeps notice geometry. Print metadata lives only on the removable card. */
 typedef struct {
     uint16_t right, y;
     uint8_t wide;

@@ -17,6 +17,7 @@ extern "C" {
 #endif
 
 #define CAMERA_LINK_NAME_BYTES 64
+#define CAMERA_PREVIEW_MAX (256u * 1024u)
 
 typedef enum {
     CAMERA_LINK_OK,
@@ -48,6 +49,11 @@ typedef struct {
     snap_metadata_t metadata;
 } camera_link_photo_t;
 
+/* Called synchronously with the hotspot still up. Only this callback may
+ * stream the corresponding original. Returns bytes written, or 0 on error. */
+typedef void (*camera_archive_fn)(const camera_link_photo_t *photo, camera_cancel_fn cancelled);
+uint32_t camera_link_original(const char *name, int fd, camera_cancel_fn cancelled);
+
 const char *camera_link_result_name(camera_link_result_t result);
 
 bool camera_link_paired(void);
@@ -58,11 +64,15 @@ bool camera_link_paired(void);
 camera_link_result_t camera_link_pair(camera_progress_fn progress, camera_cancel_fn cancelled);
 
 /* Fetch the newest JPEG as a 720x480 preview unless its name is `known`.
+ * retry_known allows backup of an unchanged file only after the normal
+ * wait for a newer photo on a slow camera card.
  * Gives up after about 30 s, plus the time to switch the hotspot off. Keeps
- * the Bluetooth link, so the next fetch is faster. Check cancellation between
+ * the Bluetooth link, so the next fetch is faster. The optional archive
+ * callback has its own time budget. Check cancellation between
  * blocking requests, always closing the hotspot before returning. */
 camera_link_result_t camera_link_fetch(const char *known, camera_link_photo_t *out,
-                                       camera_progress_fn progress, camera_cancel_fn cancelled);
+                                       camera_progress_fn progress, camera_cancel_fn cancelled,
+                                       camera_archive_fn archive, bool retry_known);
 
 /* Drop the link and stop the radio. Call before deep sleep. */
 void camera_link_stop(void);

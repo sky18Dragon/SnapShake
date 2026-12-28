@@ -31,7 +31,7 @@ enum { SPI2_HOST = 1, SPI_DMA_CH_AUTO = 3 };
 #define SPI_DEVICE_3WIRE 2
 #define SPI_TRANS_USE_RXDATA 4
 #define SPI_TRANS_USE_TXDATA 8
-typedef struct { int sclk_io_num, mosi_io_num, miso_io_num, quadwp_io_num, quadhd_io_num, max_transfer_sz; } spi_bus_config_t;
+typedef struct { int sclk_io_num, mosi_io_num, miso_io_num, quadwp_io_num, quadhd_io_num, data4_io_num, data5_io_num, data6_io_num, data7_io_num, max_transfer_sz; } spi_bus_config_t;
 typedef struct { int mode, clock_speed_hz, spics_io_num, queue_size; uint32_t flags; } spi_device_interface_config_t;
 typedef struct { uint32_t flags; size_t length, rxlength; const void *tx_buffer; uint8_t tx_data[4], rx_data[4]; } spi_transaction_t;
 typedef const spi_device_interface_config_t *spi_device_handle_t;

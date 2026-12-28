@@ -8,7 +8,7 @@ core="$app/components/snapshake_core"
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 mkdir -p "$out/freertos"
-for h in esp_err esp_log esp_attr esp_check esp_timer nvs codecraft_config freertos/FreeRTOS freertos/task; do
+for h in esp_heap_caps esp_err esp_log esp_attr esp_check esp_timer nvs codecraft_config freertos/FreeRTOS freertos/task; do
     echo '#include "stubs.h"' > "$out/$h.h"
 done
 cc -std=c11 -g -Wall -Wextra -Werror -fsanitize=address,undefined \
@@ -18,6 +18,8 @@ cc -std=c11 -g -Wall -Wextra -Werror -fsanitize=address,undefined \
 for scenario in guide pair cancel timeout offline download retry shake_lock low swap abort expire swap_retry swap_cancel \
                 interrupted invalid jpeg guard swap_legacy duplicate motion legacy decode_error first_repeat first_error \
                 first_off first_missing first_invalid pair_missing pair_reject pair_save cancel_wait first_cancel \
-                cancel_late cancel_decode cancel_retry charging recharge combo_abort busy_key locked_key; do
+                cancel_late cancel_decode cancel_retry charging recharge combo_abort busy_key locked_key \
+                previous next page_pair page_end busy_down page_bad no_card write_fail retry_save history_top \
+                history_offline page_held down_chord upgrade; do
     "$out/controller" "$scenario"
 done
