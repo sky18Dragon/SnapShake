@@ -21,3 +21,6 @@ void show_caption(snap_caption_t caption, snap_notice_t area);
 
 /* Wait for the last refresh. Call before cutting the panel power. */
 void show_wait(void);
+
+/* Offline page turn, without the new-photo development animation. */
+esp_err_t show_history(const snap_image_t *photo, const snap_metadata_t *meta);

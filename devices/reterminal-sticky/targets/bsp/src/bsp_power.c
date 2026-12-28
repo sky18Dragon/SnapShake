@@ -19,7 +19,8 @@ static const char *TAG = "bsp_power";
 #define KEY_POLL_MS      20
 #define KEY_DEBOUNCE_MS  60
 #define LOG_FLUSH_MS     20
-#define WAKE_PINS        (1ULL << BSP_PIN_KEY_AI | 1ULL << BSP_PIN_IMU_INT)
+#define KEY_PINS         (1ULL << BSP_PIN_KEY_AI | 1ULL << BSP_PIN_KEY_UP | 1ULL << BSP_PIN_KEY_DOWN)
+#define WAKE_PINS        (KEY_PINS | 1ULL << BSP_PIN_IMU_INT)
 
 /* Levels to keep in deep sleep; the latch must stay high or power is lost. */
 static const struct { gpio_num_t pin; uint8_t level; } SLEEP_PINS[] = {
@@ -55,14 +56,18 @@ bsp_wake_t bsp_power_wake_source(void)
     const uint32_t causes = esp_sleep_get_wakeup_causes();
     if (causes & BIT(ESP_SLEEP_WAKEUP_EXT1)) {
         const uint64_t pins = esp_sleep_get_ext1_wakeup_status();
-        return pins & 1ULL << BSP_PIN_KEY_AI ? BSP_WAKE_KEY : BSP_WAKE_MOTION;
+        if (pins & (1ULL << BSP_PIN_KEY_AI)) return BSP_WAKE_KEY;
+        if (pins & (1ULL << BSP_PIN_KEY_DOWN)) return BSP_WAKE_DOWN_KEY;
+        if (pins & (1ULL << BSP_PIN_KEY_UP)) return BSP_WAKE_UP_KEY;
+        return BSP_WAKE_MOTION;
     }
     return causes & BIT(ESP_SLEEP_WAKEUP_TIMER) ? BSP_WAKE_TIMER : BSP_WAKE_RESET;
 }
 
 static void wait_for_key_release(void)
 {
-    while (gpio_get_level(BSP_PIN_KEY_AI) == 0) vTaskDelay(pdMS_TO_TICKS(KEY_POLL_MS));
+    while (!gpio_get_level(BSP_PIN_KEY_AI) || !gpio_get_level(BSP_PIN_KEY_UP) ||
+           !gpio_get_level(BSP_PIN_KEY_DOWN)) vTaskDelay(pdMS_TO_TICKS(KEY_POLL_MS));
     vTaskDelay(pdMS_TO_TICKS(KEY_DEBOUNCE_MS));
 }
 
@@ -78,7 +83,7 @@ _Noreturn void bsp_power_sleep(bool on_motion, uint32_t timer_s)
     gpio_deep_sleep_hold_en();
     wait_for_key_release();
 
-    uint64_t wake_pins = 1ULL << BSP_PIN_KEY_AI;
+    uint64_t wake_pins = KEY_PINS;
     if (on_motion) wake_pins |= 1ULL << BSP_PIN_IMU_INT;
     ESP_ERROR_CHECK(esp_sleep_enable_ext1_wakeup_io(wake_pins, ESP_EXT1_WAKEUP_ANY_LOW));
     if (timer_s) ESP_ERROR_CHECK(esp_sleep_enable_timer_wakeup(timer_s * 1000000ULL));

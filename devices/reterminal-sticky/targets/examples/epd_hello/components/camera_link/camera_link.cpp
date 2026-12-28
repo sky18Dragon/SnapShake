@@ -28,7 +28,7 @@ namespace {
 
 constexpr const char *TAG = "camera_link";
 constexpr const char *kBleName = "SnapShake";
-constexpr size_t kPreviewMaxBytes = 256 * 1024;  // about 56 KB is usual
+constexpr size_t kPreviewMaxBytes = CAMERA_PREVIEW_MAX;  // about 56 KB is usual
 constexpr size_t kListMaxBytes = 1024 * 1024;    // 32 bytes per photo
 constexpr int kDownloadTries = 3;
 constexpr uint32_t kFetchLimitMs = 30000;  // the slowest card write took 14 s
@@ -163,7 +163,7 @@ void readPhotoInfo(const std::string &name, snap_metadata_t &meta, snapshake::Po
 
 camera_link_result_t download(Camera &camera, const std::string &known, const Deadline &deadline,
                               camera_link_photo_t *out, snapshake::Position &position,
-                              camera_progress_fn progress, camera_cancel_fn cancelled) {
+                              camera_progress_fn progress, camera_cancel_fn cancelled, bool retryKnown) {
   SnapBadge::ISelfieApi &api = *camera.selfieApi();
   SnapBadge::CameraPhoto photo;
   const uint32_t start = nowMs();
@@ -175,7 +175,8 @@ camera_link_result_t download(Camera &camera, const std::string &known, const De
     case snapshake::Newest::Cancelled:
       return CAMERA_LINK_CANCELLED;
     case snapshake::Newest::Unchanged:
-      return CAMERA_LINK_NO_NEW;
+      if (!retryKnown) return CAMERA_LINK_NO_NEW;
+      break;
     case snapshake::Newest::NoJpeg:
       return CAMERA_LINK_NO_JPEG;
     case snapshake::Newest::Failed:
@@ -295,7 +296,8 @@ camera_link_result_t camera_link_pair(camera_progress_fn progress, camera_cancel
 }
 
 camera_link_result_t camera_link_fetch(const char *known, camera_link_photo_t *out,
-                                       camera_progress_fn progress, camera_cancel_fn cancelled) {
+                                       camera_progress_fn progress, camera_cancel_fn cancelled,
+                                       camera_archive_fn archive, bool retryKnown) {
   *out = {};
   out->metadata.orientation = 1;
   if (cancelled()) return CAMERA_LINK_CANCELLED;
@@ -334,12 +336,15 @@ camera_link_result_t camera_link_fetch(const char *known, camera_link_photo_t *o
     if (openHotspot(*camera, credentials) && !cancelled() &&
         snapshake::hotspot::join(credentials, std::min(kJoinLimitMs, deadline.left()), cancelled)) {
       joined = nowMs();
-      result = download(*camera, known, deadline, out, position, progress, cancelled);
+      result = download(*camera, known, deadline, out, position, progress, cancelled, retryKnown);
+      if (result == CAMERA_LINK_OK && !cancelled()) {
+        snapshake::resolveCity(position, out->metadata);
+        if (archive) archive(out, cancelled);
+      }
     }
     fetched = nowMs();
   }
   if (cancelled()) result = CAMERA_LINK_CANCELLED;
-  if (result == CAMERA_LINK_OK) snapshake::resolveCity(position, out->metadata);
   ESP_LOGI(TAG, "%s: Bluetooth %lu ms, hotspot %lu ms, photo %lu ms, off %lu ms", camera_link_result_name(result),
            static_cast<unsigned long>(linked - start), static_cast<unsigned long>(joined - linked),
            static_cast<unsigned long>(fetched - joined), static_cast<unsigned long>(nowMs() - fetched));

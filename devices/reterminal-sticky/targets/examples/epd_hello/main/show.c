@@ -197,3 +197,16 @@ void show_wait(void)
 {
     if (s_running) finish_refresh();
 }
+
+esp_err_t show_history(const snap_image_t *photo, const snap_metadata_t *meta)
+{
+    show_wait();
+    ESP_RETURN_ON_FALSE(snap_image_valid(photo), ESP_ERR_INVALID_ARG, TAG, "history");
+    ESP_RETURN_ON_ERROR(ready(), TAG, "not ready");
+    const buffers_t *b = &s_buffers;
+    ESP_RETURN_ON_FALSE(snap_dither(photo, 4, b->tones, b->work), ESP_ERR_INVALID_ARG, TAG, "history tones");
+    snap_render_gray4(photo, b->tones, b->gray4);
+    snap_render_label(photo, meta, b->gray4);
+    s_intro = false;
+    return bsp_epd_update_gray4(b->gray4);
+}

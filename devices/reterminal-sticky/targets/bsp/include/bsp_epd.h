@@ -48,6 +48,9 @@ extern "C" {
  * every update returns INVALID_STATE, so the panel is never refreshed. */
 esp_err_t bsp_epd_init(void);
 
+/* Prepare shared SPI2 and idle CS pins without powering the screen. */
+esp_err_t bsp_epd_bus_init(void);
+
 /* Show `frame`. `prev` is what the panel currently shows (pass NULL on the
  * first update after boot or after a failed update; it forces a full
  * refresh). `full` selects a full (slow, clean) refresh over a fast one.
