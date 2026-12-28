@@ -27,3 +27,12 @@ esp_err_t nvs_set_blob(nvs_handle_t, const char *, const void *, size_t);
 #include <stdlib.h>
 #define MALLOC_CAP_SPIRAM 1
 #define heap_caps_malloc(n,caps) malloc(n)
+
+typedef void (*TaskHandle_t)(void *);
+#define pdTRUE 1
+#define pdPASS 1
+#define portMAX_DELAY UINT32_MAX
+int xTaskCreate(TaskHandle_t fn, const char *, int, void *, int, TaskHandle_t *);
+uint32_t ulTaskNotifyTake(int clear, uint32_t timeout);
+void xTaskNotifyGive(TaskHandle_t fn);
+void vTaskDelete(void *);

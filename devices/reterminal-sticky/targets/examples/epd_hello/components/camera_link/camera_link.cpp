@@ -17,6 +17,7 @@
 #include <cstring>
 
 #include "hotspot.h"
+#include "recovery.h"
 #include "newest_photo.h"
 #include "photo_list.h"
 
@@ -93,30 +94,43 @@ class Deadline {
   uint32_t m_Start = nowMs();
 };
 
-// Switches the camera hotspot off when it goes out of scope. Create it before
-// asking for the hotspot: a request that seems to fail may still take effect.
+bool scanSaved(const NimBLEAddress &peer, uint32_t duration) {
+  auto *scanner = NimBLEDevice::getScan();
+  scanner->setActiveScan(false);
+  scanner->setInterval(100);
+  scanner->setWindow(100);
+  const auto results = scanner->getResults(duration, false);
+  const auto *device = results.getDevice(peer);
+  const bool match = device && device->getAddressType() == peer.getType() && device->isConnectable();
+  scanner->clearResults();
+  if (match) ESP_LOGI(TAG, "saved camera advertising, retrying once");
+  return match;
+}
+
+// Even a failed enable may have switched the camera on. Never skip
+// cleanup on cancellation or when the download budget is exhausted.
 class HotspotGuard {
  public:
-  explicit HotspotGuard(Camera &camera) : m_Camera(camera) {}
+  HotspotGuard(RicohGR4 &camera, bool &closed) : m_Camera(camera), m_Closed(closed) {}
   HotspotGuard(const HotspotGuard &) = delete;
   HotspotGuard &operator=(const HotspotGuard &) = delete;
 
   ~HotspotGuard() {
     snapshake::hotspot::leave();
-    for (int i = 0; i < kTries; i++) {
-      if (connect(m_Camera) == CAMERA_LINK_OK && m_Camera.wlan()->disable()) {
-        ESP_LOGI(TAG, "camera hotspot off");
-        return;
-      }
-      ESP_LOGW(TAG, "hotspot off: %s", m_Camera.lastError().c_str());
-      m_Camera.disconnect();
-    }
-    ESP_LOGE(TAG, "camera hotspot may still be on");
+    m_Closed = snapshake::closeHotspot(
+        [&] { return connect(m_Camera) == CAMERA_LINK_OK && m_Camera.wlan()->disable(); },
+        [&] {
+          uint8_t value;
+          return m_Camera.session().readWlanSwitch(value) && value == SnapBadge::RicohGr4::kWlanOff;
+        },
+        [&] { m_Camera.disconnect(); }, sleepMs);
+    if (m_Closed) ESP_LOGI(TAG, "camera hotspot off (read back)");
+    else ESP_LOGE(TAG, "camera hotspot off unconfirmed");
   }
 
  private:
-  static constexpr int kTries = 3;
-  Camera &m_Camera;
+  RicohGR4 &m_Camera;
+  bool &m_Closed;
 };
 
 // The library logs the hotspot name at info level: silence it for this call.
@@ -215,7 +229,8 @@ camera_link_result_t download(Camera &camera, const std::string &known, const De
 
 const char *camera_link_result_name(camera_link_result_t result) {
   static const char *const NAMES[] = {"ok", "no new photo", "not paired", "camera not found", "camera off", "failed",
-                                      "no JPEG", "bond rejected", "cancelled", "pair timeout", "save failed"};
+                                      "no JPEG", "bond rejected", "cancelled", "pair timeout", "save failed",
+                                      "hotspot off unconfirmed"};
   return NAMES[result];
 }
 
@@ -311,14 +326,19 @@ camera_link_result_t camera_link_fetch(const char *known, camera_link_photo_t *o
   if (camera == nullptr) {
     return CAMERA_LINK_NOT_PAIRED;
   }
-  if (!NimBLEDevice::isBonded(NimBLEAddress(camera->address(), camera->addressType()))) {
+  if (camera->type() != Camera::Type::RicohGr4) return CAMERA_LINK_FAILED;
+  const NimBLEAddress peer(camera->address(), camera->addressType());
+  if (!NimBLEDevice::isBonded(peer)) {
     return CAMERA_LINK_BOND_REJECTED;
   }
   const Deadline deadline;
   const uint32_t start = nowMs();
-  if (const camera_link_result_t result = connect(*camera); result != CAMERA_LINK_OK) {
-    return cancelled() ? CAMERA_LINK_CANCELLED : result;
-  }
+  const auto connection = snapshake::reconnect(
+      [&] { return NimBLEDevice::isBonded(peer) ? connect(*camera) : CAMERA_LINK_BOND_REJECTED; },
+      [&](uint32_t duration) { return scanSaved(peer, duration); },
+      [&] { return deadline.left(); }, cancelled);
+  if (connection != CAMERA_LINK_OK) return connection;
+  if (!deadline.left()) return CAMERA_LINK_FAILED;
   if (cancelled()) return CAMERA_LINK_CANCELLED;
   const uint32_t linked = nowMs();
   if (const SnapBadge::WlanError ready = camera->wlan()->checkReady(); ready != SnapBadge::WlanError::None) {
@@ -330,8 +350,9 @@ camera_link_result_t camera_link_fetch(const char *known, camera_link_photo_t *o
   camera_link_result_t result = CAMERA_LINK_FAILED;
   snapshake::Position position{};
   uint32_t joined = linked, fetched = linked;
+  bool closed = false;
   {
-    HotspotGuard guard(*camera);
+    HotspotGuard guard(static_cast<RicohGR4 &>(*camera), closed);
     SnapBadge::WlanCredentials credentials;
     if (openHotspot(*camera, credentials) && !cancelled() &&
         snapshake::hotspot::join(credentials, std::min(kJoinLimitMs, deadline.left()), cancelled)) {
@@ -343,7 +364,8 @@ camera_link_result_t camera_link_fetch(const char *known, camera_link_photo_t *o
     }
     fetched = nowMs();
   }
-  if (cancelled()) result = CAMERA_LINK_CANCELLED;
+  if (!closed) result = CAMERA_LINK_HOTSPOT_UNCONFIRMED;
+  else if (cancelled()) result = CAMERA_LINK_CANCELLED;
   ESP_LOGI(TAG, "%s: Bluetooth %lu ms, hotspot %lu ms, photo %lu ms, off %lu ms", camera_link_result_name(result),
            static_cast<unsigned long>(linked - start), static_cast<unsigned long>(joined - linked),
            static_cast<unsigned long>(fetched - joined), static_cast<unsigned long>(nowMs() - fetched));

@@ -27,3 +27,8 @@ c++ -std=c++20 -g -Wall -Wextra -Werror -fsanitize=address,undefined \
     -I "$out" -I "$root/tests/camera_link" -I "$components/camera_link" -I "$components/camera" \
     "$components/camera_link/hotspot.cpp" "$root/tests/camera_link/test_hotspot.cpp" -o "$out/test_hotspot"
 "$out/test_hotspot"
+
+c++ -std=c++20 -g -Wall -Wextra -Werror -fsanitize=address,undefined \
+    -I "$components/camera_link" -I "$components/camera_link/include" -I "$components/snapshake_core/include" \
+    "$root/tests/camera_link/test_recovery.cpp" -o "$out/test_recovery"
+"$out/test_recovery"
