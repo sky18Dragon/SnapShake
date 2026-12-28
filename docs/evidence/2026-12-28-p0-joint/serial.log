@@ -1,0 +1,11 @@
+2026-12-28T21:43:55.453 rst:0x1 (POWERON),boot:0xa (SPI_FAST_FLASH_BOOT)
+2026-12-28T21:43:55.947 I (382) app_init: Project name:     epd_hello
+2026-12-28T21:43:55.947 I (386) app_init: App version:      3812ec9
+2026-12-28T21:43:55.948 I (395) app_init: ELF file SHA256:  e3fa88cd2...
+2026-12-28T21:43:56.026 I (599) snapshake: started by reset
+2026-12-28T21:43:56.065 I (619) snapshake: battery 4188 mV, 0.0 mA, 750.0 of 750.0 mAh
+2026-12-28T21:43:56.066 I (619) snapshake: before this reset: 39 s, used -0.1 mAh, 0 shakes, 0 false wake-ups, 0 pauses
+2026-12-28T21:43:56.074 I (639) snapshake: battery sample 4188 mV, 0.0 mA, warn=0 blocked=0
+2026-12-28T21:44:26.167 I (30739) snapshake: event: timeout
+2026-12-28T21:44:26.178 I (30739) snapshake: battery sample 4188 mV, 0.0 mA, warn=0 blocked=0
+2026-12-28T21:44:26.228 I (30799) bsp_power: sleep, shake wake-up off
