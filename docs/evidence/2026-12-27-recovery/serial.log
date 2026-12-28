@@ -432,3 +432,260 @@
 2026-12-27T18:13:22.167 I (14129) snapshake: tone 2000 Hz, 600 ms
 2026-12-27T18:13:52.269 I (44229) snapshake: event: timeout
 2026-12-27T18:13:52.629 I (44589) bsp_power: sleep, shake wake-up on
+2026-12-27T19:31:54.780 ESP-ROM:esp32s3-20210327
+2026-12-27T19:31:54.801 rst:0x1 (POWERON),boot:0xa (SPI_FAST_FLASH_BOOT)
+2026-12-27T19:31:55.168 I (365) esp_psram: Found 8MB PSRAM device
+2026-12-27T19:31:55.168 I (368) esp_psram: Speed: 80MHz
+2026-12-27T19:31:55.306 I (387) app_init: Application information:
+2026-12-27T19:31:55.307 I (391) app_init: Project name:     epd_hello
+2026-12-27T19:31:55.307 I (395) app_init: App version:      84d87e7
+2026-12-27T19:31:55.308 I (399) app_init: Compile time:     Dec 27 2026 17:28:40
+2026-12-27T19:31:55.308 I (404) app_init: ELF file SHA256:  3e55da75f...
+2026-12-27T19:31:55.308 I (409) app_init: ESP-IDF:          v6.0.2
+2026-12-27T19:31:55.310 I (451) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator
+2026-12-27T19:31:55.310 W (464) spi_flash: Detected size(32768k) larger than the size in the binary image header(16384k). Using the size in the binary image header.
+2026-12-27T19:31:55.384 I (608) snapshake: started by reset
+2026-12-27T19:31:55.422 I (628) snapshake: battery 4188 mV, 0.0 mA, 750.0 of 750.0 mAh
+2026-12-27T19:31:55.423 I (628) snapshake: before this reset: 4877 s, used 0.0 mAh, 4 shakes, 2 false wake-ups, 0 pauses
+2026-12-27T19:32:25.514 I (30738) snapshake: event: timeout
+2026-12-27T19:32:25.876 I (31098) bsp_power: sleep, shake wake-up on
+2026-12-27T19:34:31.274 ESP-ROM:esp32s3-20210327
+2026-12-27T19:34:31.298 rst:0x5 (DSLEEP),boot:0xa (SPI_FAST_FLASH_BOOT)
+2026-12-27T19:34:31.383 I (86) esp_psram: Found 8MB PSRAM device
+2026-12-27T19:34:31.384 I (88) esp_psram: Speed: 80MHz
+2026-12-27T19:34:31.521 I (108) app_init: Application information:
+2026-12-27T19:34:31.522 I (112) app_init: Project name:     epd_hello
+2026-12-27T19:34:31.522 I (116) app_init: App version:      84d87e7
+2026-12-27T19:34:31.522 I (120) app_init: Compile time:     Dec 27 2026 17:28:40
+2026-12-27T19:34:31.522 I (125) app_init: ELF file SHA256:  3e55da75f...
+2026-12-27T19:34:31.523 I (129) app_init: ESP-IDF:          v6.0.2
+2026-12-27T19:34:31.524 I (172) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator
+2026-12-27T19:34:31.525 W (185) spi_flash: Detected size(32768k) larger than the size in the binary image header(16384k). Using the size in the binary image header.
+2026-12-27T19:34:31.526 I (229) snapshake: started by motion
+2026-12-27T19:34:32.725 I (1449) snapshake: not a shake: 1 swings, largest 1.7 g
+2026-12-27T19:34:32.726 I (1449) snapshake: false wake-up, back to sleep
+2026-12-27T19:34:33.079 I (1809) bsp_power: sleep, shake wake-up on
+2026-12-27T19:34:33.620 ESP-ROM:esp32s3-20210327
+2026-12-27T19:34:33.646 rst:0x5 (DSLEEP),boot:0xa (SPI_FAST_FLASH_BOOT)
+2026-12-27T19:34:33.726 I (86) esp_psram: Found 8MB PSRAM device
+2026-12-27T19:34:33.726 I (88) esp_psram: Speed: 80MHz
+2026-12-27T19:34:33.866 I (108) app_init: Application information:
+2026-12-27T19:34:33.867 I (112) app_init: Project name:     epd_hello
+2026-12-27T19:34:33.868 I (116) app_init: App version:      84d87e7
+2026-12-27T19:34:33.868 I (120) app_init: Compile time:     Dec 27 2026 17:28:40
+2026-12-27T19:34:33.868 I (125) app_init: ELF file SHA256:  3e55da75f...
+2026-12-27T19:34:33.869 I (129) app_init: ESP-IDF:          v6.0.2
+2026-12-27T19:34:33.870 I (172) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator
+2026-12-27T19:34:33.871 W (185) spi_flash: Detected size(32768k) larger than the size in the binary image header(16384k). Using the size in the binary image header.
+2026-12-27T19:34:33.872 I (229) snapshake: started by motion
+2026-12-27T19:34:35.071 I (1449) snapshake: not a shake: 0 swings, largest 0.0 g
+2026-12-27T19:34:35.072 I (1449) snapshake: false wake-up, back to sleep
+2026-12-27T19:34:35.424 I (1809) bsp_power: sleep, shake wake-up on
+2026-12-27T19:37:09.238 ESP-ROM:esp32s3-20210327
+2026-12-27T19:37:09.261 rst:0x5 (DSLEEP),boot:0xa (SPI_FAST_FLASH_BOOT)
+2026-12-27T19:37:09.345 I (86) esp_psram: Found 8MB PSRAM device
+2026-12-27T19:37:09.345 I (88) esp_psram: Speed: 80MHz
+2026-12-27T19:37:09.487 I (108) app_init: Application information:
+2026-12-27T19:37:09.487 I (112) app_init: Project name:     epd_hello
+2026-12-27T19:37:09.487 I (116) app_init: App version:      84d87e7
+2026-12-27T19:37:09.487 I (120) app_init: Compile time:     Dec 27 2026 17:28:40
+2026-12-27T19:37:09.487 I (125) app_init: ELF file SHA256:  3e55da75f...
+2026-12-27T19:37:09.487 I (129) app_init: ESP-IDF:          v6.0.2
+2026-12-27T19:37:09.489 I (172) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator
+2026-12-27T19:37:09.489 W (185) spi_flash: Detected size(32768k) larger than the size in the binary image header(16384k). Using the size in the binary image header.
+2026-12-27T19:37:09.491 I (229) snapshake: started by motion
+2026-12-27T19:37:10.689 I (1449) snapshake: not a shake: 0 swings, largest 0.0 g
+2026-12-27T19:37:10.689 I (1449) snapshake: false wake-up, back to sleep
+2026-12-27T19:37:11.043 I (1809) bsp_power: sleep, shake wake-up on
+2026-12-27T19:42:10.546 ESP-ROM:esp32s3-20210327
+2026-12-27T19:42:10.573 rst:0x5 (DSLEEP),boot:0xa (SPI_FAST_FLASH_BOOT)
+2026-12-27T19:42:10.657 I (86) esp_psram: Found 8MB PSRAM device
+2026-12-27T19:42:10.657 I (88) esp_psram: Speed: 80MHz
+2026-12-27T19:42:10.791 I (108) app_init: Application information:
+2026-12-27T19:42:10.796 I (112) app_init: Project name:     epd_hello
+2026-12-27T19:42:10.797 I (116) app_init: App version:      84d87e7
+2026-12-27T19:42:10.798 I (120) app_init: Compile time:     Dec 27 2026 17:28:40
+2026-12-27T19:42:10.798 I (125) app_init: ELF file SHA256:  3e55da75f...
+2026-12-27T19:42:10.798 I (129) app_init: ESP-IDF:          v6.0.2
+2026-12-27T19:42:10.800 I (172) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator
+2026-12-27T19:42:10.800 W (185) spi_flash: Detected size(32768k) larger than the size in the binary image header(16384k). Using the size in the binary image header.
+2026-12-27T19:42:10.802 I (229) snapshake: started by motion
+2026-12-27T19:42:11.997 I (1449) snapshake: not a shake: 0 swings, largest 0.0 g
+2026-12-27T19:42:11.998 I (1449) snapshake: false wake-up, back to sleep
+2026-12-27T19:42:12.349 I (1809) bsp_power: sleep, shake wake-up on
+2026-12-27T20:39:15.249 ESP-ROM:esp32s3-20210327
+2026-12-27T20:39:15.278 rst:0x5 (DSLEEP),boot:0xa (SPI_FAST_FLASH_BOOT)
+2026-12-27T20:39:15.357 I (86) esp_psram: Found 8MB PSRAM device
+2026-12-27T20:39:15.357 I (88) esp_psram: Speed: 80MHz
+2026-12-27T20:39:15.494 I (108) app_init: Application information:
+2026-12-27T20:39:15.495 I (112) app_init: Project name:     epd_hello
+2026-12-27T20:39:15.495 I (116) app_init: App version:      84d87e7
+2026-12-27T20:39:15.496 I (120) app_init: Compile time:     Dec 27 2026 17:28:40
+2026-12-27T20:39:15.497 I (125) app_init: ELF file SHA256:  3e55da75f...
+2026-12-27T20:39:15.498 I (129) app_init: ESP-IDF:          v6.0.2
+2026-12-27T20:39:15.500 I (172) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator
+2026-12-27T20:39:15.501 W (185) spi_flash: Detected size(32768k) larger than the size in the binary image header(16384k). Using the size in the binary image header.
+2026-12-27T20:39:15.503 I (229) snapshake: started by motion
+2026-12-27T20:39:16.699 I (1449) snapshake: not a shake: 0 swings, largest 0.0 g
+2026-12-27T20:39:16.700 I (1449) snapshake: false wake-up, back to sleep
+2026-12-27T20:39:17.054 I (1809) bsp_power: sleep, shake wake-up on
+2026-12-27T20:39:17.474 ESP-ROM:esp32s3-20210327
+2026-12-27T20:39:17.500 rst:0x5 (DSLEEP),boot:0xa (SPI_FAST_FLASH_BOOT)
+2026-12-27T20:39:17.581 I (86) esp_psram: Found 8MB PSRAM device
+2026-12-27T20:39:17.581 I (88) esp_psram: Speed: 80MHz
+2026-12-27T20:39:17.724 I (108) app_init: Application information:
+2026-12-27T20:39:17.724 I (112) app_init: Project name:     epd_hello
+2026-12-27T20:39:17.725 I (116) app_init: App version:      84d87e7
+2026-12-27T20:39:17.726 I (120) app_init: Compile time:     Dec 27 2026 17:28:40
+2026-12-27T20:39:17.726 I (125) app_init: ELF file SHA256:  3e55da75f...
+2026-12-27T20:39:17.726 I (129) app_init: ESP-IDF:          v6.0.2
+2026-12-27T20:39:17.728 I (172) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator
+2026-12-27T20:39:17.729 W (185) spi_flash: Detected size(32768k) larger than the size in the binary image header(16384k). Using the size in the binary image header.
+2026-12-27T20:39:17.730 I (229) snapshake: started by motion
+2026-12-27T20:39:18.930 I (1449) snapshake: not a shake: 1 swings, largest 2.1 g
+2026-12-27T20:39:18.931 I (1449) snapshake: false wake-up, back to sleep
+2026-12-27T20:39:19.281 I (1809) bsp_power: sleep, shake wake-up on
+2026-12-27T20:39:19.302 ESP-ROM:esp32s3-20210327
+2026-12-27T20:39:19.324 rst:0x5 (DSLEEP),boot:0xa (SPI_FAST_FLASH_BOOT)
+2026-12-27T20:39:19.408 I (84) esp_psram: Found 8MB PSRAM device
+2026-12-27T20:39:19.408 I (86) esp_psram: Speed: 80MHz
+2026-12-27T20:39:19.545 I (106) app_init: Application information:
+2026-12-27T20:39:19.546 I (110) app_init: Project name:     epd_hello
+2026-12-27T20:39:19.547 I (114) app_init: App version:      84d87e7
+2026-12-27T20:39:19.547 I (118) app_init: Compile time:     Dec 27 2026 17:28:40
+2026-12-27T20:39:19.548 I (123) app_init: ELF file SHA256:  3e55da75f...
+2026-12-27T20:39:19.548 I (127) app_init: ESP-IDF:          v6.0.2
+2026-12-27T20:39:19.550 I (170) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator
+2026-12-27T20:39:19.551 W (183) spi_flash: Detected size(32768k) larger than the size in the binary image header(16384k). Using the size in the binary image header.
+2026-12-27T20:39:19.553 I (227) snapshake: started by motion
+2026-12-27T20:39:20.755 I (1447) snapshake: not a shake: 1 swings, largest 1.8 g
+2026-12-27T20:39:20.755 I (1447) snapshake: false wake-up, back to sleep
+2026-12-27T20:39:21.105 I (1807) bsp_power: sleep, shake wake-up on
+2026-12-27T20:39:47.016 ESP-ROM:esp32s3-20210327
+2026-12-27T20:39:47.040 rst:0x5 (DSLEEP),boot:0xa (SPI_FAST_FLASH_BOOT)
+2026-12-27T20:39:47.126 I (86) esp_psram: Found 8MB PSRAM device
+2026-12-27T20:39:47.127 I (88) esp_psram: Speed: 80MHz
+2026-12-27T20:39:47.262 I (108) app_init: Application information:
+2026-12-27T20:39:47.262 I (112) app_init: Project name:     epd_hello
+2026-12-27T20:39:47.263 I (116) app_init: App version:      84d87e7
+2026-12-27T20:39:47.264 I (120) app_init: Compile time:     Dec 27 2026 17:28:40
+2026-12-27T20:39:47.265 I (125) app_init: ELF file SHA256:  3e55da75f...
+2026-12-27T20:39:47.266 I (129) app_init: ESP-IDF:          v6.0.2
+2026-12-27T20:39:47.268 I (172) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator
+2026-12-27T20:39:47.270 W (185) spi_flash: Detected size(32768k) larger than the size in the binary image header(16384k). Using the size in the binary image header.
+2026-12-27T20:39:47.272 I (229) snapshake: started by motion
+2026-12-27T20:39:48.115 I (1099) snapshake: shake confirmed after 857 ms, largest swing 2.4 g
+2026-12-27T20:39:48.143 I (1119) snapshake: battery 4189 mV, 0.0 mA, 750.0 of 750.0 mAh
+2026-12-27T20:39:48.144 I (1119) snapshake: since reset: 4080 s, used 0.0 mAh, 1 shakes, 7 false wake-ups, 0 pauses
+2026-12-27T20:39:48.253 I (1209) snapshake: tone 2000 Hz, 60 ms
+2026-12-27T20:39:48.254 I (1209) snapshake: fetch: protect print
+2026-12-27T20:39:53.093 I (6069) hotspot: seen after 2396 ms, channel 1, rssi -39
+2026-12-27T20:39:53.685 I (6659) hotspot: joined in 2995 ms, 0 retries
+2026-12-27T20:39:54.627 I (7609) camera_link: photo list 944 ms
+2026-12-27T20:39:55.044 I (8019) camera_link: camera hotspot off
+2026-12-27T20:39:55.045 I (8019) camera_link: ok: Bluetooth 1524 ms, hotspot 3841 ms, photo 1239 ms, off 114 ms
+2026-12-27T20:39:55.152 I (8129) photo: 720x480, 60790 bytes, orientation 8
+2026-12-27T20:39:55.322 I (8309) bsp_epd: panel id 0xFF, busy 0: SSD1677
+2026-12-27T20:39:56.760 I (9739) show: prepared 432x648 in 1431 ms
+2026-12-27T20:39:57.187 I (10169) bsp_epd: e-paper full refresh in 1696 ms
+2026-12-27T20:39:57.921 I (10899) show: step 1/12: 731 ms (render 17 ms), 16632 px
+2026-12-27T20:39:58.501 I (11479) show: step 2/12: 577 ms (render 17 ms), 16763 px
+2026-12-27T20:39:59.081 I (12059) show: step 3/12: 578 ms (render 17 ms), 16779 px
+2026-12-27T20:39:59.661 I (12639) show: step 4/12: 578 ms (render 17 ms), 16674 px
+2026-12-27T20:40:00.242 I (13219) show: step 5/12: 578 ms (render 17 ms), 16604 px
+2026-12-27T20:40:00.821 I (13799) show: step 6/12: 578 ms (render 17 ms), 16641 px
+2026-12-27T20:40:01.401 I (14379) show: step 7/12: 577 ms (render 17 ms), 16682 px
+2026-12-27T20:40:01.981 I (14959) show: step 8/12: 578 ms (render 17 ms), 16831 px
+2026-12-27T20:40:02.566 I (15539) show: step 9/12: 577 ms (render 16 ms), 16535 px
+2026-12-27T20:40:03.141 I (16119) show: step 10/12: 578 ms (render 17 ms), 16774 px
+2026-12-27T20:40:03.722 I (16699) show: step 11/12: 577 ms (render 16 ms), 16699 px
+2026-12-27T20:40:04.307 I (17279) show: step 12/12: 578 ms (render 17 ms), 16680 px
+2026-12-27T20:40:04.308 I (17289) show: develop: 7113 ms, average 592 ms, slowest 731 ms
+2026-12-27T20:40:06.371 I (19359) snapshake: at rest after 1920 ms
+2026-12-27T20:40:06.777 I (19759) bsp_epd: e-paper partial refresh in 671 ms
+2026-12-27T20:40:08.176 I (21159) bsp_epd: e-paper gray4 refresh in 1220 ms
+2026-12-27T20:40:08.182 I (21169) snapshake: print: ESP_OK
+2026-12-27T20:40:08.242 I (21229) snapshake: tone 2000 Hz, 60 ms
+2026-12-27T20:40:08.422 I (21409) snapshake: tone 2000 Hz, 60 ms
+2026-12-27T20:40:38.521 I (51509) snapshake: event: timeout
+2026-12-27T20:40:38.882 I (51869) bsp_power: sleep, shake wake-up on
+2026-12-27T20:55:44.424 ESP-ROM:esp32s3-20210327
+2026-12-27T20:55:44.447 rst:0x5 (DSLEEP),boot:0xa (SPI_FAST_FLASH_BOOT)
+2026-12-27T20:55:44.532 I (86) esp_psram: Found 8MB PSRAM device
+2026-12-27T20:55:44.532 I (88) esp_psram: Speed: 80MHz
+2026-12-27T20:55:44.669 I (108) app_init: Application information:
+2026-12-27T20:55:44.670 I (112) app_init: Project name:     epd_hello
+2026-12-27T20:55:44.670 I (116) app_init: App version:      84d87e7
+2026-12-27T20:55:44.672 I (120) app_init: Compile time:     Dec 27 2026 17:28:40
+2026-12-27T20:55:44.672 I (125) app_init: ELF file SHA256:  3e55da75f...
+2026-12-27T20:55:44.673 I (129) app_init: ESP-IDF:          v6.0.2
+2026-12-27T20:55:44.675 I (172) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator
+2026-12-27T20:55:44.676 W (185) spi_flash: Detected size(32768k) larger than the size in the binary image header(16384k). Using the size in the binary image header.
+2026-12-27T20:55:44.677 I (229) snapshake: started by motion
+2026-12-27T20:55:45.874 I (1449) snapshake: not a shake: 0 swings, largest 0.0 g
+2026-12-27T20:55:45.875 I (1449) snapshake: false wake-up, back to sleep
+2026-12-27T20:55:46.229 I (1809) bsp_power: sleep, shake wake-up on
+2026-12-27T20:55:47.767 ESP-ROM:esp32s3-20210327
+2026-12-27T20:55:47.790 rst:0x5 (DSLEEP),boot:0xa (SPI_FAST_FLASH_BOOT)
+2026-12-27T20:55:47.879 I (86) esp_psram: Found 8MB PSRAM device
+2026-12-27T20:55:47.879 I (88) esp_psram: Speed: 80MHz
+2026-12-27T20:55:48.015 I (108) app_init: Application information:
+2026-12-27T20:55:48.015 I (112) app_init: Project name:     epd_hello
+2026-12-27T20:55:48.016 I (116) app_init: App version:      84d87e7
+2026-12-27T20:55:48.016 I (120) app_init: Compile time:     Dec 27 2026 17:28:40
+2026-12-27T20:55:48.017 I (125) app_init: ELF file SHA256:  3e55da75f...
+2026-12-27T20:55:48.017 I (129) app_init: ESP-IDF:          v6.0.2
+2026-12-27T20:55:48.018 I (172) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator
+2026-12-27T20:55:48.019 W (185) spi_flash: Detected size(32768k) larger than the size in the binary image header(16384k). Using the size in the binary image header.
+2026-12-27T20:55:48.022 I (229) snapshake: started by motion
+2026-12-27T20:55:49.218 I (1449) snapshake: not a shake: 0 swings, largest 0.0 g
+2026-12-27T20:55:49.219 I (1449) snapshake: false wake-up, back to sleep
+2026-12-27T20:55:49.573 I (1809) bsp_power: sleep, shake wake-up on
+2026-12-27T20:57:29.568 ESP-ROM:esp32s3-20210327
+2026-12-27T20:57:29.591 rst:0x5 (DSLEEP),boot:0xa (SPI_FAST_FLASH_BOOT)
+2026-12-27T20:57:29.676 I (86) esp_psram: Found 8MB PSRAM device
+2026-12-27T20:57:29.676 I (88) esp_psram: Speed: 80MHz
+2026-12-27T20:57:29.819 I (108) app_init: Application information:
+2026-12-27T20:57:29.820 I (112) app_init: Project name:     epd_hello
+2026-12-27T20:57:29.821 I (116) app_init: App version:      84d87e7
+2026-12-27T20:57:29.821 I (120) app_init: Compile time:     Dec 27 2026 17:28:40
+2026-12-27T20:57:29.822 I (125) app_init: ELF file SHA256:  3e55da75f...
+2026-12-27T20:57:29.822 I (129) app_init: ESP-IDF:          v6.0.2
+2026-12-27T20:57:29.824 I (172) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator
+2026-12-27T20:57:29.824 W (185) spi_flash: Detected size(32768k) larger than the size in the binary image header(16384k). Using the size in the binary image header.
+2026-12-27T20:57:29.826 I (229) snapshake: started by motion
+2026-12-27T20:57:31.019 I (1449) snapshake: not a shake: 1 swings, largest 2.1 g
+2026-12-27T20:57:31.019 I (1449) snapshake: false wake-up, back to sleep
+2026-12-27T20:57:31.373 I (1809) bsp_power: sleep, shake wake-up on
+2026-12-27T20:57:37.107 ESP-ROM:esp32s3-20210327
+2026-12-27T20:57:37.130 rst:0x5 (DSLEEP),boot:0xa (SPI_FAST_FLASH_BOOT)
+2026-12-27T20:57:37.219 I (86) esp_psram: Found 8MB PSRAM device
+2026-12-27T20:57:37.219 I (88) esp_psram: Speed: 80MHz
+2026-12-27T20:57:37.353 I (108) app_init: Application information:
+2026-12-27T20:57:37.353 I (112) app_init: Project name:     epd_hello
+2026-12-27T20:57:37.354 I (116) app_init: App version:      84d87e7
+2026-12-27T20:57:37.355 I (120) app_init: Compile time:     Dec 27 2026 17:28:40
+2026-12-27T20:57:37.356 I (125) app_init: ELF file SHA256:  3e55da75f...
+2026-12-27T20:57:37.356 I (129) app_init: ESP-IDF:          v6.0.2
+2026-12-27T20:57:37.358 I (172) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator
+2026-12-27T20:57:37.360 W (185) spi_flash: Detected size(32768k) larger than the size in the binary image header(16384k). Using the size in the binary image header.
+2026-12-27T20:57:37.361 I (229) snapshake: started by motion
+2026-12-27T20:57:38.558 I (1449) snapshake: not a shake: 0 swings, largest 0.0 g
+2026-12-27T20:57:38.560 I (1449) snapshake: false wake-up, back to sleep
+2026-12-27T20:57:38.912 I (1809) bsp_power: sleep, shake wake-up on
+2026-12-27T21:13:12.947 ESP-ROM:esp32s3-20210327
+2026-12-27T21:13:12.970 rst:0x5 (DSLEEP),boot:0xa (SPI_FAST_FLASH_BOOT)
+2026-12-27T21:13:13.052 I (86) esp_psram: Found 8MB PSRAM device
+2026-12-27T21:13:13.052 I (88) esp_psram: Speed: 80MHz
+2026-12-27T21:13:13.191 I (108) app_init: Application information:
+2026-12-27T21:13:13.192 I (112) app_init: Project name:     epd_hello
+2026-12-27T21:13:13.192 I (116) app_init: App version:      84d87e7
+2026-12-27T21:13:13.192 I (120) app_init: Compile time:     Dec 27 2026 17:28:40
+2026-12-27T21:13:13.192 I (125) app_init: ELF file SHA256:  3e55da75f...
+2026-12-27T21:13:13.193 I (129) app_init: ESP-IDF:          v6.0.2
+2026-12-27T21:13:13.195 I (172) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator
+2026-12-27T21:13:13.195 W (185) spi_flash: Detected size(32768k) larger than the size in the binary image header(16384k). Using the size in the binary image header.
+2026-12-27T21:13:13.197 I (229) snapshake: started by motion
+2026-12-27T21:13:14.398 I (1449) snapshake: not a shake: 0 swings, largest 0.0 g
+2026-12-27T21:13:14.398 I (1449) snapshake: false wake-up, back to sleep
+2026-12-27T21:13:14.752 I (1809) bsp_power: sleep, shake wake-up on
