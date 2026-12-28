@@ -274,8 +274,8 @@ static void test_battery(snap_notice_t area, const char *name, const char *dir)
         const int v = tone_at(marked, col, row), old = tone_at(s_gray4, col, row);
         if (f) fputc(v * 85, f);
         if (v == old) continue;
-        overlap += old != 3 || v != 0 || x < w - 108 || y < h - 20;
-        corner += x == w - 1 && y == h - 1;
+        overlap += old != 3 || v != 0 || x < w - 108 || y < h - 30 || y >= h - 10;
+        corner += x == w - 1 && y == h - 11;
         if (x >= w - 40) ++icon;
         else ++text;
     }

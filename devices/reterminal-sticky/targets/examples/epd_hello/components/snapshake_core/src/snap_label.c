@@ -117,7 +117,8 @@ void snap_render_battery(snap_notice_t area, uint8_t *gray4)
     if (!gray4 || !valid_notice(area)) return;
     const glyph_t *g = lookup(PROMPT_FONT, SNAP_CAPTION_BATTERY_ICON); /* 请充电 */
     const int right = (area.wide ? SNAP_PANEL_H : SNAP_PANEL_W) - 1;
-    const int bottom = (area.wide ? SNAP_PANEL_W : SNAP_PANEL_H) - 1;
+    const int bottom_margin = 10;
+    const int bottom = (area.wide ? SNAP_PANEL_W : SNAP_PANEL_H) - 1 - bottom_margin;
     const int width = g ? 40 + 10 + g->width : 40;
     bool compact = false;
     for (int y = 0; y < NOTICE_HEIGHT && !compact; ++y) {
