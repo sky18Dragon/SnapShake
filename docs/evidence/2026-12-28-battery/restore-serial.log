@@ -1,0 +1,22 @@
+2026-12-28T20:43:58.981 ESP-ROM:esp32s3-20210327
+2026-12-28T20:43:59.002 rst:0x1 (POWERON),boot:0xa (SPI_FAST_FLASH_BOOT)
+2026-12-28T20:43:59.360 I (355) esp_psram: Found 8MB PSRAM device
+2026-12-28T20:43:59.360 I (358) esp_psram: Speed: 80MHz
+2026-12-28T20:43:59.496 I (378) app_init: Application information:
+2026-12-28T20:43:59.496 I (381) app_init: Project name:     epd_hello
+2026-12-28T20:43:59.497 I (385) app_init: App version:      c180ed1
+2026-12-28T20:43:59.497 I (389) app_init: Compile time:     Dec 28 2026 20:30:47
+2026-12-28T20:43:59.498 I (394) app_init: ELF file SHA256:  f4fed75e4...
+2026-12-28T20:43:59.498 I (399) app_init: ESP-IDF:          v6.0.2
+2026-12-28T20:43:59.501 I (441) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator
+2026-12-28T20:43:59.502 W (454) spi_flash: Detected size(32768k) larger than the size in the binary image header(16384k). Using the size in the binary image header.
+2026-12-28T20:43:59.575 I (598) snapshake: started by reset
+2026-12-28T20:43:59.615 I (618) snapshake: battery 4189 mV, 0.0 mA, 750.0 of 750.0 mAh
+2026-12-28T20:43:59.619 I (618) snapshake: before this reset: 39 s, used -0.1 mAh, 0 shakes, 0 false wake-ups, 0 pauses
+2026-12-28T20:43:59.709 I (728) sdspi_transaction: cmd=5, R1 response: command not supported
+2026-12-28T20:43:59.876 I (888) photo: 720x480, 54113 bytes, orientation 1
+2026-12-28T20:44:00.016 I (1038) bsp_epd: panel id 0x7F, busy 0: SSD1677
+2026-12-28T20:44:01.647 I (2668) bsp_epd: e-paper gray4 refresh in 1221 ms
+2026-12-28T20:44:01.657 I (2678) snapshake: battery mark off
+2026-12-28T20:44:31.755 I (32778) snapshake: event: timeout
+2026-12-28T20:44:31.816 I (32838) bsp_power: sleep, shake wake-up off
