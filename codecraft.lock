@@ -718,14 +718,14 @@
     "docs/evidence/2026-12-28-battery/restore-flash.log": "7c91adf99ef1f731341061e60f3aaa633dd4f9648cbeafff7b67774dcadf7541",
     "docs/evidence/2026-12-28-battery/restore-serial.log": "2304825b1347b625fd40ed7309d033ff5e6eeb5925d4045a8d197d302bb59540",
     "docs/evidence/2026-12-28-battery/serial.log": "8bced42ab77ae7f0fa6ee1f9304faca7e7079d1953df823f3950d7f1ffba1695",
-    "docs/evidence/2026-12-28-p0-joint/serial.log": "9e65cf6546ec6ffca427182307bf0327db7dcca02a31736fd4625ae2d5b742e7",
+    "docs/evidence/2026-12-28-p0-joint/serial.log": "e56f66395cc2caac2c8fe300a0d2569e592236057b80b41a181e4dca4fb5c89a",
     "docs/evidence/2026-12-28-preview/before.log": "735d4d2fbad0b860d0190c90d46ab828d01eabea5ec1c848f0c33919bb6be764",
     "docs/evidence/2026-12-28-preview/flash.log": "64ab516646621c0ae49f7af1b87f105615f2d9c62a0fb4cb56bb1185b98ea4b4",
     "docs/evidence/2026-12-28-preview/serial.log": "4e7597c8f2e74e069f074816d77018134d5df96b9a7f70585ff0351f05140e84",
     "docs/evidence/2026-12-28-tf-album/before.log": "da25932b090a98bdf4af6ee22befa6602989a302e776552d23995605ee8f4fbf",
     "docs/evidence/2026-12-28-tf-album/flash.log": "c21a60a9e92c7e125c03f62037f84c408564f3949996dcef085ddcc09062dd2e",
     "docs/evidence/2026-12-28-tf-album/serial.log": "7f28fffb411ed53dbe21a9b534fc52aaf26c5b0be6b4493aee3d4dc566fa8659",
-    "docs/真机测试记录.md": "d98d1c3c9acd9d888aca3ba2106304fdc30a0c1e7e08f8e9e475aa12b8e2b618",
+    "docs/真机测试记录.md": "31d8f7f2657a57a2ed4d7faf8c00984b1f774fb668fd03cf08cbe6f73fb06f8d",
     "docs/需求计划.md": "0d9107dc8ddfd4ef24c8590fe016ce32a573076621126899ee6340a8c5c8efc6",
     "platforms/esp-idf/AGENTS.md": "a58421043252311fbe7bfa095df7ac45245f60dd01813a47a678d9d35b92ca1d",
     "platforms/esp-idf/cmake/bsp.cmake": "c7ddbc204cb3cb0cf57632dbb0488d1bbf3adc0cc9d923b3f71a9ee8c3d9ca68",
@@ -946,7 +946,7 @@
     "version": "ESP-IDF v6.0.2"
   },
   "schema_version": 4,
-  "source_digest": "ab0020e92a9c180d6688720f24c33dcf20a189a5d4aa67b315ba561936003fa6",
+  "source_digest": "3bd7c67c407b36be03e917f5bd204be8703d2c84e2c392b7fba7d8a87d921b45",
   "target": "esp-idf/reterminal-sticky",
   "variant": null
 }

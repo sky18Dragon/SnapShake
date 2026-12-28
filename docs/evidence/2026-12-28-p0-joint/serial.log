@@ -63,3 +63,23 @@
 2026-12-28T21:47:32.357 I (49287) snapshake: event: timeout
 2026-12-28T21:47:32.374 I (49287) snapshake: battery sample 4189 mV, 0.0 mA, warn=0 blocked=0
 2026-12-28T21:47:32.488 I (49417) bsp_power: sleep, shake wake-up off
+2026-12-28T21:48:27.435 rst:0x5 (DSLEEP),boot:0xa (SPI_FAST_FLASH_BOOT)
+2026-12-28T21:48:27.657 I (110) app_init: Project name:     epd_hello
+2026-12-28T21:48:27.657 I (114) app_init: App version:      3812ec9
+2026-12-28T21:48:27.658 I (123) app_init: ELF file SHA256:  e3fa88cd2...
+2026-12-28T21:48:27.663 I (227) snapshake: started by key
+2026-12-28T21:48:27.681 I (257) snapshake: battery 4189 mV, 0.0 mA, 750.0 of 750.0 mAh
+2026-12-28T21:48:27.682 I (257) snapshake: since reset: 272 s, used 0.0 mAh, 0 shakes, 0 false wake-ups, 0 pauses
+2026-12-28T21:48:27.785 I (377) snapshake: event: top key
+2026-12-28T21:48:27.797 I (377) snapshake: battery sample 4189 mV, 0.0 mA, warn=0 blocked=0
+2026-12-28T21:48:27.877 I (437) snapshake: tone 2000 Hz, 60 ms
+2026-12-28T21:48:27.877 I (437) snapshake: fetch: protect print
+2026-12-28T21:48:35.890 I (8477) snapshake: tone 1800 Hz, 40 ms
+2026-12-28T21:48:40.008 I (12597) camera_link: photo list 6504 ms
+2026-12-28T21:48:40.481 I (13057) camera_link: camera hotspot off (read back)
+2026-12-28T21:48:40.483 I (13057) camera_link: cancelled: Bluetooth 1527 ms, hotspot 4039 ms, photo 6505 ms, off 459 ms
+2026-12-28T21:48:40.483 I (13067) snapshake: fetch cancelled before display
+2026-12-28T21:48:40.726 I (13317) snapshake: tone 1600 Hz, 250 ms
+2026-12-28T21:49:10.736 I (43327) snapshake: event: timeout
+2026-12-28T21:49:10.753 I (43327) snapshake: battery sample 4189 mV, 0.0 mA, warn=0 blocked=0
+2026-12-28T21:49:10.827 I (43417) bsp_power: sleep, shake wake-up off
