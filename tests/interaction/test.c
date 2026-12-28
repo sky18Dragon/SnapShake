@@ -62,7 +62,16 @@ esp_err_t nvs_get_blob(nvs_handle_t n, const char *key, void *out, size_t *size)
 esp_err_t nvs_set_blob(nvs_handle_t n, const char *key, const void *in, size_t size)
 {
     (void)n; (void)size;
-    if (!strcmp(key, "album1")) positions++;
+    if (!strcmp(key, "album1")) {
+        if (fixes) {
+            uint32_t state[3];
+            assert(size == sizeof(state));
+            memcpy(state, in, size);
+            if (!positions) assert(!state[0] && state[2] == 1);
+            else assert(unmounts == 1 && state[0] == 4 && !state[2]);
+        }
+        positions++;
+    }
     if (!strcmp(key, "printed")) {
         saved++;
         assert(!strcmp(in, IS("swap_legacy") ? "!" : swap || IS("pair") ? "" : "new"));
@@ -139,7 +148,7 @@ camera_link_result_t camera_link_pair(camera_progress_fn progress, camera_cancel
     paired = true;
     return CAMERA_LINK_OK;
 }
-camera_link_result_t camera_link_fetch(const char *known, camera_link_photo_t *p, camera_progress_fn progress, camera_cancel_fn cancelled, camera_archive_fn archive, bool retry_known)
+camera_link_result_t camera_link_fetch(const char *known, camera_link_photo_t *p, camera_progress_fn progress, camera_cancel_fn cancelled, bool retry_known)
 {
     assert(retry_known == (IS("retry_save") || IS("upgrade")));
     assert(paired && !strcmp(known, !print ? "" : fixes ? "new" : "old"));
@@ -167,16 +176,19 @@ camera_link_result_t camera_link_fetch(const char *known, camera_link_photo_t *p
     if (IS("cancel_late")) edge(BSP_BUTTON_DOWN, true, NULL);
     *p = (camera_link_photo_t){.name = "new"};
     if (retry_known) strcpy(p->name, "old");
-    if (!cancelled()) archive(p, cancelled);
     return CAMERA_LINK_OK;
 }
 bool bsp_sd_present(void) { return !IS("no_card"); }
 esp_err_t bsp_sd_mount(void) { assert(mounts == unmounts); mounts++; return ESP_OK; }
 esp_err_t bsp_sd_unmount(void) { unmounts++; return ESP_OK; }
-bool album_store(const char *root, const camera_link_photo_t *p, camera_cancel_fn stop, album_pos_t *out)
+bool album_store(const char *root, const camera_link_photo_t *p, album_pos_t *out)
 {
     (void)root; (void)p;
-    assert(decoded && !stop() && mounts > unmounts);
+    assert(decoded && !developing && mounts > unmounts);
+    if (!IS("upgrade") && !IS("retry_save")) {
+        assert(fixes == 1 && saved == 1 && positions == 1);
+        assert(beeps >= 3 && tones[beeps-1] == 60 && tones[beeps-2] == 60);
+    }
     stores++;
     *out = (album_pos_t){4, 100};
     return !IS("write_fail");
@@ -211,8 +223,8 @@ esp_err_t photo_decode(const uint8_t *j, size_t len, const snap_metadata_t *m, s
 snap_notice_t snap_notice_area(const snap_image_t *i, const snap_metadata_t *m)
 { (void)i; (void)m; return (snap_notice_t){440, 618, 0, 1}; }
 esp_err_t show_develop(const snap_image_t *i, const snap_metadata_t *m)
-{ (void)i; (void)m; assert(decoded && !developing); developing = true; return ESP_OK; }
-esp_err_t show_fix(void) { assert(developing); developing = false; print = true; fixes++; last = SNAP_CAPTION_NONE; return ESP_OK; }
+{ (void)i; (void)m; assert(decoded && !developing && !mounts && !stores); developing = true; return ESP_OK; }
+esp_err_t show_fix(void) { assert(developing && !mounts && !stores); developing = false; print = true; fixes++; last = SNAP_CAPTION_NONE; return ESP_OK; }
 void show_wait(void) {}
 void show_intro(snap_caption_t s) { assert(!print && !developing); seen[last = s] = true; notices++; }
 void show_caption(snap_caption_t s, snap_notice_t area)
@@ -274,7 +286,7 @@ _Noreturn void bsp_power_sleep(bool motion, uint32_t timer)
     if (IS("first_off")) assert(last == SNAP_CAPTION_CAMERA_OFF);
     if (IS("invalid") || IS("first_invalid")) assert(notes[1] > notes[2] && notes[2] > notes[3]);
     if (IS("cancel_wait") || IS("first_cancel") || IS("cancel_late") || IS("cancel_decode")) {
-        assert(fetches == 1 && !saved && beeps == 2 && notes[1] == 1600 && tones[1] == 250);
+        assert(fetches == 1 && !saved && !stores && beeps == 2 && notes[1] == 1600 && tones[1] == 250);
         assert(decoded == IS("cancel_decode"));
         if (IS("first_cancel")) assert(last == SNAP_CAPTION_PAIRED);
     }

@@ -62,13 +62,11 @@ typedef struct {
 
 typedef struct {
     album_pos_t position;
-    uint32_t pending;  /* retry a missing original when a card is inserted */
+    uint32_t pending;  /* retry a missing preview when a card is inserted */
 } history_t;
 
 static history_t s_history;
 static uint8_t *s_preview;
-static album_pos_t s_archived;
-static snap_image_t s_decoded;
 static event_t s_side;
 
 static bool s_has_print, s_locked, s_replacing;
@@ -482,22 +480,20 @@ static void cancel_fetch(void)
     beep_cancel();
 }
 
-/* The callback runs on this task while the camera hotspot is available.
- * Never perform card I/O in a button callback or while the EPD worker runs. */
-static void archive_received(const camera_link_photo_t *photo, camera_cancel_fn stop)
+/* The camera buffer lives until the next fetch. Finish panel work first,
+ * then use SPI2 exclusively for the card, before accepting a new event. */
+static album_pos_t store_preview(const camera_link_photo_t *photo)
 {
-    if (stop() || !bsp_sd_present()) return;
-    if (photo_decode(photo->jpeg, photo->length, &photo->metadata, &s_decoded) != ESP_OK) {
-        s_decoded = (snap_image_t){0};
-        return;
-    }
-    show_wait();
-    if (stop() || bsp_sd_mount() != ESP_OK) return;
+    album_pos_t pos = {0};
     const uint32_t start = now_ms();
-    const bool saved = album_store(BSP_SD_ROOT, photo, stop, &s_archived);
-    const esp_err_t off = bsp_sd_unmount();
-    if (!saved || off != ESP_OK) s_archived = (album_pos_t){0};
-    ESP_LOGI(TAG, "archive: %s in %" PRIu32 " ms", s_archived.id ? "saved" : "failed", now_ms() - start);
+    show_wait();
+    if (bsp_sd_present() && bsp_sd_mount() == ESP_OK) {
+        const bool saved = album_store(BSP_SD_ROOT, photo, &pos);
+        const esp_err_t off = bsp_sd_unmount();
+        if (!saved || off != ESP_OK) pos = (album_pos_t){0};
+    }
+    ESP_LOGI(TAG, "preview: %s in %" PRIu32 " ms", pos.id ? "saved" : "failed", now_ms() - start);
+    return pos;
 }
 
 static void storage_warning(void)
@@ -536,13 +532,6 @@ static void browse(bool newer)
     ESP_LOGI(TAG, "history: page displayed");
 }
 
-static void remember_archive(void)
-{
-    s_history.position = s_archived;
-    s_history.pending = !s_archived.id;
-    ESP_ERROR_CHECK_WITHOUT_ABORT(save(NVS_ALBUM, &s_history, sizeof(s_history)));
-}
-
 /* The panel keeps the old photo until the new one is decoded. */
 static void print_newest(void)
 {
@@ -551,11 +540,8 @@ static void print_newest(void)
     if (!load(NVS_PRINTED, printed, sizeof(printed))) printed[0] = '\0';
     ESP_LOGI(TAG, "fetch: %s", s_has_print ? "protect print" : "first print");
     feedback(SNAP_CAPTION_CONNECTING, 0);
-    s_archived = (album_pos_t){0};
-    s_decoded = (snap_image_t){0};
     const bool retry = s_history.pending && printed[0] && bsp_sd_present();
-    const camera_link_result_t fetched = camera_link_fetch(printed, &photo, progress, cancelled,
-                                                          archive_received, retry);
+    const camera_link_result_t fetched = camera_link_fetch(printed, &photo, progress, cancelled, retry);
     if (fetched == CAMERA_LINK_CANCELLED || cancelled()) {
         cancel_fetch();
         return;
@@ -565,21 +551,21 @@ static void print_newest(void)
         report_failure(fetched);
         return;
     }
-    if (retry && !strncmp(printed, photo.name, sizeof(printed))) {
-        /* Backfill the last unsaved print without fading the current page. */
-        if (!s_archived.id) storage_warning();
-        else {
-            if (!s_history.position.id) s_history.position = s_archived;
-            s_history.pending = 0;
-            ESP_ERROR_CHECK_WITHOUT_ABORT(save(NVS_ALBUM, &s_history, sizeof(s_history)));
-            beep_done();
-        }
-        return;
-    }
-    snap_image_t image = s_decoded;
-    const esp_err_t decoded = image.luma ? ESP_OK : photo_decode(photo.jpeg, photo.length, &photo.metadata, &image);
+    snap_image_t image;
+    const esp_err_t decoded = photo_decode(photo.jpeg, photo.length, &photo.metadata, &image);
     if (cancelled()) {
         cancel_fetch();
+        return;
+    }
+    if (retry && !strncmp(printed, photo.name, sizeof(printed))) {
+        /* Backfill without changing the displayed page or its cursor. */
+        if (decoded != ESP_OK) { storage_warning(); return; }
+        const album_pos_t pos = store_preview(&photo);
+        if (!pos.id) { storage_warning(); return; }
+        if (!s_history.position.id) s_history.position = pos;
+        s_history.pending = 0;
+        if (save(NVS_ALBUM, &s_history, sizeof(s_history)) != ESP_OK) storage_warning();
+        else beep_done();
         return;
     }
     const esp_err_t err = decoded == ESP_OK ? develop_photo(&photo, &image) : decoded;
@@ -590,12 +576,17 @@ static void print_newest(void)
     }
     s_status = SNAP_CAPTION_NONE;
     s_clear_after = 0;
-    remember_archive();
+    /* Persist retry intent before the completion tones and card I/O. */
+    s_history = (history_t){.pending = 1};
+    ESP_ERROR_CHECK_WITHOUT_ABORT(save(NVS_ALBUM, &s_history, sizeof(s_history)));
     beep_done();
-    if (!s_archived.id) {
-        vTaskDelay(pdMS_TO_TICKS(200));
-        storage_warning();
+    const album_pos_t pos = store_preview(&photo);
+    if (pos.id) {
+        s_history = (history_t){.position = pos};
+        if (save(NVS_ALBUM, &s_history, sizeof(s_history)) == ESP_OK) return;
     }
+    vTaskDelay(pdMS_TO_TICKS(200));
+    storage_warning();
 }
 
 /* The radio needs far more current than the panel. Charging counts as fine. */

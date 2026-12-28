@@ -297,7 +297,7 @@ camera_link_result_t camera_link_pair(camera_progress_fn progress, camera_cancel
 
 camera_link_result_t camera_link_fetch(const char *known, camera_link_photo_t *out,
                                        camera_progress_fn progress, camera_cancel_fn cancelled,
-                                       camera_archive_fn archive, bool retryKnown) {
+                                       bool retryKnown) {
   *out = {};
   out->metadata.orientation = 1;
   if (cancelled()) return CAMERA_LINK_CANCELLED;
@@ -339,7 +339,6 @@ camera_link_result_t camera_link_fetch(const char *known, camera_link_photo_t *o
       result = download(*camera, known, deadline, out, position, progress, cancelled, retryKnown);
       if (result == CAMERA_LINK_OK && !cancelled()) {
         snapshake::resolveCity(position, out->metadata);
-        if (archive) archive(out, cancelled);
       }
     }
     fetched = nowMs();
